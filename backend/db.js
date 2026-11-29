@@ -63,6 +63,38 @@ export async function initDatabase() {
       metric_value TEXT NOT NULL,
       recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    CREATE TABLE IF NOT EXISTS field_historical_records (
+      id SERIAL PRIMARY KEY,
+      region_name TEXT NOT NULL,
+      lat DOUBLE PRECISION NOT NULL,
+      lng DOUBLE PRECISION NOT NULL,
+      season TEXT NOT NULL,
+      soil_moisture_pct DOUBLE PRECISION NOT NULL,
+      temperature_c DOUBLE PRECISION NOT NULL,
+      rainfall_mm DOUBLE PRECISION NOT NULL,
+      humidity_pct DOUBLE PRECISION NOT NULL,
+      soil_ph DOUBLE PRECISION NOT NULL,
+      nitrogen_ppm DOUBLE PRECISION NOT NULL,
+      phosphorus_ppm DOUBLE PRECISION NOT NULL,
+      potassium_ppm DOUBLE PRECISION NOT NULL,
+      ndvi_mean DOUBLE PRECISION NOT NULL,
+      crop_grown TEXT NOT NULL,
+      yield_tons_per_ha DOUBLE PRECISION NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS farm_observations (
+      id SERIAL PRIMARY KEY,
+      farm_id INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      observation_type TEXT NOT NULL,
+      severity TEXT NOT NULL DEFAULT 'medium',
+      notes TEXT NOT NULL DEFAULT '',
+      lat DOUBLE PRECISION NOT NULL,
+      lng DOUBLE PRECISION NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 
   await pool.query(`
@@ -91,6 +123,46 @@ export async function initDatabase() {
         14.8,
       ]
     );
+  }
+
+  const { rows: histCount } = await pool.query('SELECT COUNT(*)::int AS count FROM field_historical_records');
+  if (histCount[0].count === 0) {
+    const seedHist = [
+      ['Kano Savanna', 11.982, 8.522, '2024 Wet', 46, 28, 860, 62, 6.4, 42, 22, 128, 0.82, 'Maize', 5.2],
+      ['Kano Savanna', 11.991, 8.531, '2025 Wet', 44, 29, 820, 60, 6.5, 39, 24, 132, 0.80, 'Soybean', 2.9],
+      ['Dryland Sahel', 12.65, 7.95, '2024 Wet', 28, 33, 520, 44, 6.9, 28, 16, 102, 0.64, 'Sorghum', 3.4],
+      ['Hadejia Floodplain', 12.45, 10.04, '2024 Wet', 74, 27, 1380, 78, 5.9, 46, 20, 118, 0.85, 'Rice', 6.1],
+      ['Guinea Savanna', 10.52, 7.43, '2024 Wet', 48, 27, 1120, 68, 6.1, 34, 18, 145, 0.79, 'Cassava', 18.5],
+      ['Guinea Savanna', 10.55, 7.45, '2025 Wet', 50, 26, 1090, 66, 6.3, 44, 23, 130, 0.81, 'Maize', 5.6],
+    ];
+    for (const h of seedHist) {
+      await pool.query(
+        `INSERT INTO field_historical_records
+         (region_name, lat, lng, season, soil_moisture_pct, temperature_c, rainfall_mm, humidity_pct, soil_ph, nitrogen_ppm, phosphorus_ppm, potassium_ppm, ndvi_mean, crop_grown, yield_tons_per_ha)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        h
+      );
+    }
+  }
+
+  const { rows: obsCount } = await pool.query('SELECT COUNT(*)::int AS count FROM farm_observations');
+  if (obsCount[0].count === 0) {
+    const { rows: firstFarm } = await pool.query('SELECT id FROM farms ORDER BY id ASC LIMIT 1');
+    if (firstFarm.length) {
+      const fid = firstFarm[0].id;
+      const seedObs = [
+        [fid, 'Low Moisture Pocket (NW)', 'moisture', 'high', 'Sub-surface probe dropped to 24%; inspect drip manifold.', 11.9838, 8.5209, 'open'],
+        [fid, 'Stem Borer Sighting', 'pest', 'medium', 'Early leaf-whorl feeding spotted on row 14.', 11.9825, 8.5226, 'open'],
+        [fid, 'Nitrogen Chlorosis Patch', 'nutrient', 'low', 'Mild yellowing along east border; verify bio-inoculant.', 11.9818, 8.5234, 'open'],
+      ];
+      for (const o of seedObs) {
+        await pool.query(
+          `INSERT INTO farm_observations (farm_id, title, observation_type, severity, notes, lat, lng, status)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          o
+        );
+      }
+    }
   }
 
   const seedDivisions = [

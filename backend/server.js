@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool, initDatabase } from './db.js';
+import { recommendCropForPolygon, recommendCropForFarm } from './cropAdvisor.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -371,6 +372,18 @@ const server = http.createServer(async (req, res) => {
       await sendStaticFile(res, 'main.js', 200, secHeaders);
       return;
     }
+    if (req.method === 'GET' && url.pathname === '/cropAdvisor.js') {
+      await sendStaticFile(res, 'cropAdvisor.js', 200, secHeaders);
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/fieldNavigator.js') {
+      await sendStaticFile(res, 'fieldNavigator.js', 200, secHeaders);
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/sw.js') {
+      await sendStaticFile(res, 'sw.js', 200, secHeaders);
+      return;
+    }
 
     // Public APIs
     if (req.method === 'GET' && url.pathname === '/api/health') {
@@ -405,10 +418,28 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/farms/historical-records') {
+      const { rows } = await pool.query('SELECT * FROM field_historical_records ORDER BY id ASC');
+      sendJson(res, 200, { records: rows }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/farms/recommend-crop') {
+      const body = await readJsonBody(req);
+      const coordinates = Array.isArray(body.coordinates) ? body.coordinates : [];
+      if (coordinates.length < 3) {
+        sendJson(res, 400, { error: 'At least 3 GPS coordinates are required.' }, secHeaders);
+        return;
+      }
+      const recommendation = await recommendCropForPolygon(pool, coordinates, body.current_conditions || {});
+      sendJson(res, 200, recommendation, secHeaders);
+      return;
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/farms') {
-      // Public farm list excludes private farmer contact PII
+      // Public farm list includes coordinates for offline navigation/analysis, excludes private farmer contact PII
       const { rows } = await pool.query(
-        'SELECT id, farm_name, crop_type, plan_tier, area_hectares FROM farms ORDER BY id DESC LIMIT 50'
+        'SELECT id, farm_name, crop_type, plan_tier, coordinates, area_hectares FROM farms ORDER BY id DESC LIMIT 50'
       );
       sendJson(res, 200, { farms: rows }, secHeaders);
       return;
@@ -432,10 +463,71 @@ const server = http.createServer(async (req, res) => {
       const { rows } = await pool.query(
         `INSERT INTO farms (farmer_name, contact, farm_name, crop_type, plan_tier, coordinates, area_hectares)
          VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
-         RETURNING id, farm_name, crop_type, plan_tier, area_hectares`,
+         RETURNING id, farm_name, crop_type, plan_tier, coordinates, area_hectares`,
         [farmerName, contact, farmName, cropType, planTier, JSON.stringify(coordinates), areaHectares]
       );
       sendJson(res, 201, { farm: rows[0], status: 'registered' }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'GET' && /^\/api\/farms\/\d+\/crop-recommendation$/.test(url.pathname)) {
+      const farmId = Number(url.pathname.split('/')[3]);
+      const rec = await recommendCropForFarm(pool, farmId);
+      if (!rec) {
+        sendJson(res, 404, { error: 'Farm not found.' }, secHeaders);
+        return;
+      }
+      sendJson(res, 200, rec, secHeaders);
+      return;
+    }
+
+    if (req.method === 'GET' && /^\/api\/farms\/\d+\/observations$/.test(url.pathname)) {
+      const farmId = Number(url.pathname.split('/')[3]);
+      const { rows } = await pool.query(
+        'SELECT * FROM farm_observations WHERE farm_id = $1 ORDER BY status ASC, id DESC',
+        [farmId]
+      );
+      sendJson(res, 200, { observations: rows }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && /^\/api\/farms\/\d+\/observations$/.test(url.pathname)) {
+      const farmId = Number(url.pathname.split('/')[3]);
+      const body = await readJsonBody(req);
+      const title = String(body.title || '').trim();
+      const obsType = String(body.observation_type || 'general').trim();
+      const severity = ['low', 'medium', 'high'].includes(body.severity) ? body.severity : 'medium';
+      const notes = String(body.notes || '').trim();
+      const lat = Number(body.lat);
+      const lng = Number(body.lng);
+
+      if (!title || Number.isNaN(lat) || Number.isNaN(lng)) {
+        sendJson(res, 400, { error: 'title, lat, and lng are required.' }, secHeaders);
+        return;
+      }
+
+      const { rows } = await pool.query(
+        `INSERT INTO farm_observations (farm_id, title, observation_type, severity, notes, lat, lng)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [farmId, title, obsType, severity, notes, lat, lng]
+      );
+      sendJson(res, 201, { observation: rows[0] }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && /^\/api\/farms\/\d+\/observations\/\d+\/resolve$/.test(url.pathname)) {
+      const parts = url.pathname.split('/');
+      const farmId = Number(parts[3]);
+      const obsId = Number(parts[5]);
+      const { rows } = await pool.query(
+        `UPDATE farm_observations SET status = 'resolved' WHERE id = $1 AND farm_id = $2 RETURNING *`,
+        [obsId, farmId]
+      );
+      if (!rows.length) {
+        sendJson(res, 404, { error: 'Observation not found.' }, secHeaders);
+        return;
+      }
+      sendJson(res, 200, { observation: rows[0] }, secHeaders);
       return;
     }
 
@@ -458,6 +550,8 @@ const server = http.createServer(async (req, res) => {
       const tempC = Math.round(24 + seed * 9);
       const rainProb = Math.round(15 + (1 - seed) * 65);
       const isPaid = farm.plan_tier !== 'free';
+
+      const cropRecommendation = await recommendCropForFarm(pool, farm.id);
 
       sendJson(
         res,
@@ -488,6 +582,7 @@ const server = http.createServer(async (req, res) => {
               ? `Assigned agronomist verified ${farm.crop_type} canopy vigor at ${farm.area_hectares} ha.`
               : 'Upgrade to Pro Subscription for dedicated agronomist review & variable-rate maps.',
           },
+          crop_recommendation: cropRecommendation,
         },
         secHeaders
       );

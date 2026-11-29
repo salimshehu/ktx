@@ -1,10 +1,16 @@
 /* ==========================================================================
-   TX — Elegant Landing Page Logic (farmSense · Vmines · techx · Biotx)
+   TX — Landing Page & Offline-Capable farmSense Logic
    ========================================================================== */
 
+import { recommendBestCrop } from '/cropAdvisor.js';
+import { getNavigationGuidance } from '/fieldNavigator.js';
+
 const API_BASE = '/api';
+const CACHE_KEY = 'farmsense_offline_cache_v1';
+const SYNC_QUEUE_KEY = 'farmsense_sync_queue_v1';
 
 document.addEventListener('DOMContentLoaded', () => {
+  registerServiceWorker();
   initHeaderScroll();
   initMobileNav();
   initHeroTelemetryCanvas();
@@ -13,6 +19,56 @@ document.addEventListener('DOMContentLoaded', () => {
   initReviews();
   initContactForm();
 });
+
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+}
+
+function readCache() {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function writeCache(patch) {
+  try {
+    const next = { ...readCache(), ...patch };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function readSyncQueue() {
+  try {
+    return JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function writeSyncQueue(queue) {
+  try {
+    localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+  } catch {
+    // ignore
+  }
+}
+
+function updateOfflineBadge() {
+  const el = document.getElementById('offline-status-bar');
+  if (!el) return;
+  const qLen = readSyncQueue().length;
+  if (navigator.onLine) {
+    el.textContent = qLen ? `Online · Syncing (${qLen})` : 'Online · Offline Cache Ready';
+  } else {
+    el.textContent = `Offline Mode · ${qLen} queued`;
+  }
+}
 
 function initHeaderScroll() {
   const header = document.getElementById('site-header');
@@ -150,11 +206,12 @@ function initReviews() {
   });
 }
 
-/* farmSense Interactive Hub (Walk-Around GPS + Live Weather & Crop Health) */
+/* farmSense Hub: Walk-Around GPS, Crop Suitability & Observation Navigation */
 async function initFarmerHub() {
   const canvas = document.getElementById('walk-canvas');
   const pointsCountEl = document.getElementById('walk-points-count');
   const areaDisplayEl = document.getElementById('walk-area-display');
+  const cropPreviewEl = document.getElementById('walk-crop-preview');
   const simBtn = document.getElementById('btn-sim-walk');
   const gpsBtn = document.getElementById('btn-device-gps');
   const clearBtn = document.getElementById('btn-clear-walk');
@@ -162,12 +219,41 @@ async function initFarmerHub() {
   const feedback = document.getElementById('farm-reg-feedback');
   const farmSelect = document.getElementById('registered-farm-select');
 
+  const obsSelect = document.getElementById('obs-select');
+  const obsCanvas = document.getElementById('obs-nav-canvas');
+  const obsGuidanceEl = document.getElementById('obs-nav-guidance');
+  const obsDetailsEl = document.getElementById('obs-nav-details');
+  const btnObsGps = document.getElementById('btn-obs-gps');
+  const btnObsSim = document.getElementById('btn-obs-sim');
+  const btnObsResolve = document.getElementById('btn-obs-resolve');
+
   if (!canvas || !form || !farmSelect) return;
   const ctx = canvas.getContext('2d');
+  const obsCtx = obsCanvas?.getContext('2d');
 
   let points = [];
   const baseLat = 11.98;
   const baseLng = 8.52;
+
+  let cachedFarms = readCache().farms || [];
+  let cachedHistorical = readCache().historicalRecords || [];
+  let activeFarm = null;
+  let activeObservations = [];
+  let currentWalkerPos = null;
+  let gpsWatchId = null;
+
+  updateOfflineBadge();
+
+  // Fetch & cache historical records for offline crop suitability
+  try {
+    const hRes = await fetch(`${API_BASE}/farms/historical-records`);
+    if (hRes.ok) {
+      cachedHistorical = (await hRes.json()).records || [];
+      writeCache({ historicalRecords: cachedHistorical });
+    }
+  } catch {
+    // use cachedHistorical
+  }
 
   function computeAreaHectares(pts) {
     if (pts.length < 3) return 0;
@@ -178,6 +264,30 @@ async function initFarmerHub() {
     }
     const sqMeters = Math.abs(area / 2) * (2.2 * 2.2);
     return Number((sqMeters / 10000).toFixed(2));
+  }
+
+  async function updatePolygonCropPreview() {
+    if (!cropPreviewEl) return;
+    if (points.length < 3) {
+      cropPreviewEl.textContent = 'Map >= 3 boundary points to preview historical crop suitability.';
+      return;
+    }
+    const coordinates = points.map((p) => ({ lat: p.lat, lng: p.lng }));
+    let rec = null;
+    try {
+      const res = await fetch(`${API_BASE}/farms/recommend-crop`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coordinates }),
+      });
+      if (res.ok) rec = await res.json();
+    } catch {
+      // Offline fallback using cached historical records
+    }
+    if (!rec) {
+      rec = recommendBestCrop(cachedHistorical, coordinates);
+    }
+    cropPreviewEl.textContent = `Recommended: ${rec.recommended_crop} (${rec.confidence_score}% match · Alt: ${rec.alternative_crop})`;
   }
 
   function drawWalkCanvas() {
@@ -202,9 +312,7 @@ async function initFarmerHub() {
     if (points.length > 0) {
       ctx.beginPath();
       ctx.moveTo(points[0].x, points[0].y);
-      for (let i = 1; i < points.length; i++) {
-        ctx.lineTo(points[i].x, points[i].y);
-      }
+      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
       if (points.length >= 3) {
         ctx.closePath();
         ctx.fillStyle = 'rgba(31, 74, 56, 0.14)';
@@ -225,6 +333,7 @@ async function initFarmerHub() {
     const ha = computeAreaHectares(points);
     pointsCountEl.textContent = `${points.length} points`;
     areaDisplayEl.textContent = `${ha.toFixed(2)} ha`;
+    updatePolygonCropPreview();
   }
 
   function addPoint(x, y, latOverride, lngOverride) {
@@ -276,31 +385,229 @@ async function initFarmerHub() {
 
   drawWalkCanvas();
 
+  function drawObsMap() {
+    if (!obsCtx || !obsCanvas) return;
+    obsCtx.fillStyle = '#FAF9F5';
+    obsCtx.fillRect(0, 0, obsCanvas.width, obsCanvas.height);
+
+    if (!activeFarm || !Array.isArray(activeFarm.coordinates) || activeFarm.coordinates.length < 3) return;
+
+    const allPts = [...activeFarm.coordinates, ...activeObservations, ...(currentWalkerPos ? [currentWalkerPos] : [])];
+    const lats = allPts.map((p) => Number(p.lat));
+    const lngs = allPts.map((p) => Number(p.lng));
+    const minLat = Math.min(...lats) - 0.0006;
+    const maxLat = Math.max(...lats) + 0.0006;
+    const minLng = Math.min(...lngs) - 0.0006;
+    const maxLng = Math.max(...lngs) + 0.0006;
+
+    const project = (pt) => ({
+      x: 24 + ((Number(pt.lng) - minLng) / Math.max(0.0001, maxLng - minLng)) * (obsCanvas.width - 48),
+      y: obsCanvas.height - 24 - ((Number(pt.lat) - minLat) / Math.max(0.0001, maxLat - minLat)) * (obsCanvas.height - 48),
+    });
+
+    // Draw farm polygon
+    obsCtx.beginPath();
+    activeFarm.coordinates.forEach((c, idx) => {
+      const p = project(c);
+      if (idx === 0) obsCtx.moveTo(p.x, p.y);
+      else obsCtx.lineTo(p.x, p.y);
+    });
+    obsCtx.closePath();
+    obsCtx.fillStyle = 'rgba(31, 74, 56, 0.1)';
+    obsCtx.fill();
+    obsCtx.strokeStyle = '#1F4A38';
+    obsCtx.lineWidth = 2;
+    obsCtx.stroke();
+
+    const selectedId = Number(obsSelect?.value);
+    const targetObs = activeObservations.find((o) => o.id === selectedId);
+
+    // Draw line from walker to target observation
+    if (currentWalkerPos && targetObs) {
+      const wP = project(currentWalkerPos);
+      const tP = project(targetObs);
+      obsCtx.beginPath();
+      obsCtx.setLineDash([5, 4]);
+      obsCtx.moveTo(wP.x, wP.y);
+      obsCtx.lineTo(tP.x, tP.y);
+      obsCtx.strokeStyle = '#B56734';
+      obsCtx.lineWidth = 2;
+      obsCtx.stroke();
+      obsCtx.setLineDash([]);
+    }
+
+    // Draw observations
+    activeObservations.forEach((o) => {
+      const p = project(o);
+      obsCtx.beginPath();
+      obsCtx.arc(p.x, p.y, o.id === selectedId ? 7 : 5, 0, Math.PI * 2);
+      obsCtx.fillStyle = o.status === 'resolved' ? '#676E69' : '#B56734';
+      obsCtx.fill();
+    });
+
+    // Draw farmer walker position
+    if (currentWalkerPos) {
+      const wP = project(currentWalkerPos);
+      obsCtx.beginPath();
+      obsCtx.arc(wP.x, wP.y, 6, 0, Math.PI * 2);
+      obsCtx.fillStyle = '#1F4A38';
+      obsCtx.fill();
+      obsCtx.strokeStyle = '#FFFFFF';
+      obsCtx.lineWidth = 2;
+      obsCtx.stroke();
+    }
+  }
+
+  function updateNavGuidance(headingDeg) {
+    if (!obsSelect || !obsGuidanceEl || !obsDetailsEl) return;
+    const selectedId = Number(obsSelect.value);
+    const target = activeObservations.find((o) => o.id === selectedId);
+    if (!target || !currentWalkerPos) {
+      obsGuidanceEl.textContent = 'No open observations for this farm.';
+      obsDetailsEl.textContent = '—';
+      drawObsMap();
+      return;
+    }
+    const nav = getNavigationGuidance(currentWalkerPos, target, {
+      headingDeg,
+      polygon: activeFarm?.coordinates || [],
+    });
+    obsGuidanceEl.textContent = nav.instruction;
+    obsDetailsEl.textContent = `${target.observation_type.toUpperCase()} · Severity: ${target.severity} · ${target.notes}`;
+    drawObsMap();
+  }
+
+  async function loadObservations(farmId) {
+    if (!obsSelect) return;
+    let obs = [];
+    try {
+      const res = await fetch(`${API_BASE}/farms/${farmId}/observations`);
+      if (res.ok) {
+        obs = (await res.json()).observations || [];
+        const cache = readCache();
+        writeCache({ observationsByFarm: { ...(cache.observationsByFarm || {}), [farmId]: obs } });
+      }
+    } catch {
+      obs = (readCache().observationsByFarm || {})[farmId] || [];
+    }
+
+    activeObservations = obs;
+    if (!obs.length) {
+      obsSelect.innerHTML = '<option value="">No observations</option>';
+      updateNavGuidance();
+      return;
+    }
+
+    obsSelect.innerHTML = obs
+      .map((o) => `<option value="${o.id}">${escapeHtml(o.title)} [${o.status.toUpperCase()}]</option>`)
+      .join('');
+
+    if (activeFarm?.coordinates?.length) {
+      currentWalkerPos = { ...activeFarm.coordinates[0] };
+    }
+    updateNavGuidance();
+  }
+
+  obsSelect?.addEventListener('change', () => updateNavGuidance());
+
+  btnObsSim?.addEventListener('click', () => {
+    const target = activeObservations.find((o) => o.id === Number(obsSelect?.value));
+    if (!target || !currentWalkerPos) return;
+    currentWalkerPos = {
+      lat: currentWalkerPos.lat + (Number(target.lat) - currentWalkerPos.lat) * 0.4,
+      lng: currentWalkerPos.lng + (Number(target.lng) - currentWalkerPos.lng) * 0.4,
+    };
+    updateNavGuidance();
+  });
+
+  btnObsGps?.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      btnObsSim?.click();
+      return;
+    }
+    if (gpsWatchId != null) navigator.geolocation.clearWatch(gpsWatchId);
+    gpsWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        currentWalkerPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        updateNavGuidance(pos.coords.heading);
+      },
+      () => btnObsSim?.click(),
+      { enableHighAccuracy: true, timeout: 4000 }
+    );
+  });
+
+  btnObsResolve?.addEventListener('click', async () => {
+    const obsId = Number(obsSelect?.value);
+    if (!activeFarm || !obsId) return;
+    try {
+      const res = await fetch(`${API_BASE}/farms/${activeFarm.id}/observations/${obsId}/resolve`, { method: 'POST' });
+      if (res.ok) {
+        await loadObservations(activeFarm.id);
+        return;
+      }
+    } catch {
+      // Queue offline resolution
+      const q = readSyncQueue();
+      q.push({ type: 'resolve_observation', farmId: activeFarm.id, obsId });
+      writeSyncQueue(q);
+      activeObservations = activeObservations.map((o) => (o.id === obsId ? { ...o, status: 'resolved' } : o));
+      updateOfflineBadge();
+      updateNavGuidance();
+    }
+  });
+
   async function loadRegisteredFarms(selectId) {
     try {
       const res = await fetch(`${API_BASE}/farms`);
-      if (!res.ok) return;
-      const farms = (await res.json()).farms || [];
-      if (!farms.length) {
-        farmSelect.innerHTML = '<option value="">No farms registered</option>';
-        return;
+      if (res.ok) {
+        cachedFarms = (await res.json()).farms || [];
+        writeCache({ farms: cachedFarms });
       }
-      farmSelect.innerHTML = farms
-        .map((f) => `<option value="${f.id}">${escapeHtml(f.farm_name)} (${escapeHtml(f.crop_type)} · ${f.area_hectares} ha)</option>`)
-        .join('');
-      if (selectId) farmSelect.value = String(selectId);
-      await loadFarmInsights(farmSelect.value);
     } catch {
-      farmSelect.innerHTML = '<option value="">API Offline</option>';
+      // use cachedFarms
     }
+
+    if (!cachedFarms.length) {
+      farmSelect.innerHTML = '<option value="">No farms registered</option>';
+      return;
+    }
+    farmSelect.innerHTML = cachedFarms
+      .map((f) => `<option value="${f.id}">${escapeHtml(f.farm_name)} (${escapeHtml(f.crop_type)} · ${f.area_hectares} ha)</option>`)
+      .join('');
+    if (selectId) farmSelect.value = String(selectId);
+    await loadFarmInsights(farmSelect.value);
   }
 
   async function loadFarmInsights(farmId) {
     if (!farmId) return;
+    activeFarm = cachedFarms.find((f) => String(f.id) === String(farmId)) || null;
+    let d = null;
+
     try {
       const res = await fetch(`${API_BASE}/farms/${farmId}/insights`);
-      if (!res.ok) return;
-      const d = await res.json();
+      if (res.ok) {
+        d = await res.json();
+        const cache = readCache();
+        writeCache({ insightsByFarm: { ...(cache.insightsByFarm || {}), [farmId]: d } });
+      }
+    } catch {
+      d = (readCache().insightsByFarm || {})[farmId] || null;
+    }
+
+    if (!d && activeFarm) {
+      const rec = recommendBestCrop(cachedHistorical, activeFarm.coordinates || []);
+      d = {
+        farm_name: activeFarm.farm_name,
+        area_hectares: activeFarm.area_hectares,
+        plan_tier: activeFarm.plan_tier,
+        centroid: rec.centroid,
+        weather: { temperature_c: rec.field_summary.temperature_c, rain_probability_pct: 35, forecast: 'Offline cached forecast' },
+        crop_health: { ndvi: 0.78, status: 'Healthy Canopy (Cached)', soil_moisture_pct: rec.field_summary.soil_moisture_pct, irrigation_advisory: 'Offline schedule', pest_risk: 'Cached advisory', agronomist_note: 'Offline mode active.' },
+        crop_recommendation: rec,
+      };
+    }
+
+    if (d) {
       document.getElementById('farm-meta-bar').textContent =
         `${d.farm_name} · ${d.area_hectares} ha · GPS (${d.centroid.lat}°, ${d.centroid.lng}°) · ${d.plan_tier.toUpperCase()}`;
       document.getElementById('ins-temp').textContent = `${d.weather.temperature_c}°C · ${d.weather.rain_probability_pct}% Rain`;
@@ -311,9 +618,14 @@ async function initFarmerHub() {
       document.getElementById('ins-irrigation').textContent = d.crop_health.irrigation_advisory;
       document.getElementById('ins-pest').textContent = d.crop_health.pest_risk;
       document.getElementById('ins-agronomist').textContent = d.crop_health.agronomist_note;
-    } catch {
-      // ignore
+
+      if (d.crop_recommendation) {
+        document.getElementById('ins-best-crop').textContent = `${d.crop_recommendation.recommended_crop} (${d.crop_recommendation.confidence_score}%)`;
+        document.getElementById('ins-best-crop-sub').textContent = `Alt: ${d.crop_recommendation.alternative_crop} · ${d.crop_recommendation.field_summary.historical_samples} historical records`;
+      }
     }
+
+    await loadObservations(farmId);
   }
 
   farmSelect.addEventListener('change', () => loadFarmInsights(farmSelect.value));
@@ -334,11 +646,13 @@ async function initFarmerHub() {
     }
 
     const coordinates = points.map((p) => ({ lat: p.lat, lng: p.lng }));
+    const payload = { farmer_name, contact, farm_name, crop_type, plan_tier, coordinates, area_hectares };
+
     try {
       const res = await fetch(`${API_BASE}/farms`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ farmer_name, contact, farm_name, crop_type, plan_tier, coordinates, area_hectares }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         const saved = await res.json();
@@ -351,11 +665,51 @@ async function initFarmerHub() {
         return;
       }
     } catch {
-      // ignore
+      // Queue offline farm registration
+      const q = readSyncQueue();
+      q.push({ type: 'register_farm', payload });
+      writeSyncQueue(q);
+      const tempId = Date.now();
+      cachedFarms.unshift({ id: tempId, farm_name, crop_type, plan_tier, coordinates, area_hectares });
+      writeCache({ farms: cachedFarms });
+      updateOfflineBadge();
+      feedback.textContent = `Saved "${farm_name}" offline! Will auto-sync when online.`;
+      feedback.classList.add('is-visible');
+      form.reset();
+      points = [];
+      drawWalkCanvas();
+      await loadRegisteredFarms(tempId);
     }
-    feedback.textContent = 'Unable to reach PostgreSQL API right now.';
-    feedback.classList.add('is-visible');
   });
+
+  window.addEventListener('online', async () => {
+    const queue = readSyncQueue();
+    if (!queue.length) {
+      updateOfflineBadge();
+      return;
+    }
+    const remaining = [];
+    for (const item of queue) {
+      try {
+        if (item.type === 'register_farm') {
+          await fetch(`${API_BASE}/farms`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item.payload),
+          });
+        } else if (item.type === 'resolve_observation') {
+          await fetch(`${API_BASE}/farms/${item.farmId}/observations/${item.obsId}/resolve`, { method: 'POST' });
+        }
+      } catch {
+        remaining.push(item);
+      }
+    }
+    writeSyncQueue(remaining);
+    updateOfflineBadge();
+    await loadRegisteredFarms();
+  });
+
+  window.addEventListener('offline', updateOfflineBadge);
 
   await loadRegisteredFarms();
 }

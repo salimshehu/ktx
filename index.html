@@ -84,12 +84,12 @@
     <!-- 01. farmSense — Precision Agriculture Section -->
     <section class="section section--sage" id="farmsense" aria-labelledby="farmsense-heading">
       <div class="container">
-        <div class="section-header">
+        <div class="section-header" style="margin-bottom: 1.5rem;">
           <div class="section-header__text">
             <span class="eyebrow">01 · Precision Agriculture Hub</span>
             <h2 class="section-title" id="farmsense-heading">farmSense</h2>
             <p class="lead" id="fs-summary">
-              2026 Update: Walk-around GPS perimeter mapping on web, Google Play, and iCloud—delivering hyperlocal weather and daily NDVI crop health on Free or Pro plans.
+              2026 Update: Walk-around GPS perimeter mapping, historical crop suitability analysis, and in-field observation navigation—available online and offline.
             </p>
             <div class="app-badges" aria-label="farmSense Mobile App">
               <a href="#farm-reg-form" class="app-badge" id="badge-google-play">
@@ -100,6 +100,9 @@
                 <span>&#9729;</span>
                 <span><span class="app-badge__sub">iOS &amp; iCloud Sync</span>App Store</span>
               </a>
+              <span class="app-badge" id="offline-status-bar" style="font-family: var(--font-mono); font-size: 0.78rem;">
+                Online · Offline Cache Ready
+              </span>
             </div>
           </div>
         </div>
@@ -157,6 +160,9 @@
                 <span id="walk-points-count">0 points</span>
                 <strong id="walk-area-display">0.00 ha</strong>
               </div>
+              <div id="walk-crop-preview" style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--accent-pine); padding-top: 0.25rem;">
+                Map &ge; 3 boundary points to preview historical crop suitability.
+              </div>
             </div>
 
             <button type="submit" class="btn btn--primary" id="farm-submit-btn">Register Farm &rarr;</button>
@@ -166,7 +172,7 @@
           <!-- Live Crop Health & Weather Preview -->
           <div class="hub-card" id="farm-insights-panel">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-              <h3 style="font-size: 1.2rem;">Live Crop Health &amp; Weather</h3>
+              <h3 style="font-size: 1.2rem;">Live Crop Health &amp; Suitability</h3>
               <select id="registered-farm-select" aria-label="Select registered farm" style="padding: 0.4rem 0.65rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-primary); font-size: 0.82rem;">
                 <option value="">Loading farms...</option>
               </select>
@@ -184,14 +190,48 @@
                 <div class="insight-tile__sub" id="ins-ndvi-status">—</div>
               </div>
               <div class="insight-tile">
+                <div class="insight-tile__label">Best Suited Crop</div>
+                <div class="insight-tile__val" id="ins-best-crop">—</div>
+                <div class="insight-tile__sub" id="ins-best-crop-sub">Historical moisture &amp; NPK</div>
+              </div>
+              <div class="insight-tile">
                 <div class="insight-tile__label">Soil Moisture</div>
                 <div class="insight-tile__val" id="ins-moisture">—</div>
                 <div class="insight-tile__sub" id="ins-irrigation">—</div>
               </div>
+            </div>
+            <div class="insight-tile">
+              <div class="insight-tile__label">Pest &amp; Agronomist Advisory</div>
+              <div class="insight-tile__val" style="font-size: 0.95rem;" id="ins-pest">—</div>
+              <div class="insight-tile__sub" id="ins-agronomist">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Precision In-Field Observation Navigator (Online + Offline) -->
+        <div class="hub-card" id="obs-navigator-card" style="margin-top: 1.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+            <div>
+              <span class="eyebrow" style="font-size: 0.7rem;">In-Field Observation Navigation (Offline-Ready)</span>
+              <h3 style="font-size: 1.2rem; margin-top: 0.2rem;">Field Observation Navigator</h3>
+            </div>
+            <select id="obs-select" aria-label="Select field observation" style="padding: 0.45rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-primary); font-size: 0.85rem;">
+              <option value="">Loading observations...</option>
+            </select>
+          </div>
+
+          <div class="hub-grid" style="gap: 1.25rem; align-items: center;">
+            <canvas id="obs-nav-canvas" class="walk-canvas" width="520" height="200" aria-label="Farm boundary and observation GPS map"></canvas>
+            <div style="display: flex; flex-direction: column; gap: 0.85rem;">
               <div class="insight-tile">
-                <div class="insight-tile__label">Advisory</div>
-                <div class="insight-tile__val" style="font-size: 0.95rem;" id="ins-pest">—</div>
-                <div class="insight-tile__sub" id="ins-agronomist">—</div>
+                <div class="insight-tile__label">Turn-by-Turn Field Guidance</div>
+                <div class="insight-tile__val" style="font-size: 1.05rem;" id="obs-nav-guidance">Select an observation to start navigation.</div>
+                <div class="insight-tile__sub" id="obs-nav-details">—</div>
+              </div>
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button type="button" class="btn btn--primary" id="btn-obs-gps" style="padding: 0.6rem 1rem; font-size: 0.85rem;">Take Me There (GPS)</button>
+                <button type="button" class="btn btn--secondary" id="btn-obs-sim" style="padding: 0.6rem 1rem; font-size: 0.85rem;">Simulate Walk Step</button>
+                <button type="button" class="btn-sm" id="btn-obs-resolve">Mark Resolved</button>
               </div>
             </div>
           </div>
@@ -427,6 +467,6 @@
     </div>
   </footer>
 
-  <script src="main.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>
