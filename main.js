@@ -14,11 +14,9 @@ document.addEventListener('DOMContentLoaded', () => {
   initHeaderScroll();
   initMobileNav();
   initSectorToggles();
-  initHeroTelemetryCanvas();
   initFarmerHub();
   initSectorPreviews();
   initReviews();
-  initContactForm();
 });
 
 function registerServiceWorker() {
@@ -98,31 +96,39 @@ function initMobileNav() {
 }
 
 function initSectorToggles() {
-  function setWorkspaceOpen(targetId, open) {
-    const el = document.getElementById(targetId);
-    const btn = document.querySelector(`[data-sector-target="${targetId}"]`);
-    if (!el) return;
-    el.hidden = !open;
-    if (btn) {
-      btn.setAttribute('aria-expanded', String(open));
-      const baseName = btn.textContent.replace(/^(Open|Close)\s+/, '');
-      btn.textContent = `${open ? 'Close' : 'Open'} ${baseName}`;
-    }
+  const panel = document.getElementById('active-sector-panel');
+  const closeBtn = document.getElementById('close-sector-panel-btn');
+  const workspaces = document.querySelectorAll('.sector-workspace');
+  const cards = document.querySelectorAll('.sector-beside-card');
+  if (!panel) return;
+
+  function openSector(targetId) {
+    panel.hidden = false;
+    workspaces.forEach((ws) => {
+      ws.hidden = ws.id !== targetId;
+    });
+    cards.forEach((c) => {
+      c.setAttribute('aria-expanded', String(c.dataset.openSector === targetId));
+    });
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
-  document.querySelectorAll('.sector-toggle-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const targetId = btn.dataset.sectorTarget;
-      const el = document.getElementById(targetId);
-      if (el) setWorkspaceOpen(targetId, el.hidden);
+  function closeAll() {
+    panel.hidden = true;
+    workspaces.forEach((ws) => {
+      ws.hidden = true;
+    });
+    cards.forEach((c) => c.setAttribute('aria-expanded', 'false'));
+  }
+
+  document.querySelectorAll('[data-open-sector]').forEach((trigger) => {
+    trigger.addEventListener('click', (e) => {
+      if (trigger.tagName === 'A') e.preventDefault();
+      openSector(trigger.dataset.openSector);
     });
   });
 
-  document.querySelectorAll('[data-open-sector]').forEach((link) => {
-    link.addEventListener('click', () => {
-      setWorkspaceOpen(link.dataset.openSector, true);
-    });
-  });
+  closeBtn?.addEventListener('click', closeAll);
 }
 
 /* Interactive Previews for Vmines, techx, and Biotx */
