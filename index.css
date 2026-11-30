@@ -263,19 +263,58 @@ h1, h2, h3, h4 {
 }
 
 .brand-mark__emblem {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
-  background-color: var(--bg-dark);
-  color: var(--ink-inverse);
-  border-radius: var(--radius-sm);
-  object-fit: cover;
-  overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  background-color: transparent;
+  color: currentColor;
+  flex-shrink: 0;
+  transition: color var(--transition-fast);
+}
+
+.ton618-sketch {
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+}
+
+.ton618-disk {
+  transform-origin: 20px 20px;
+  animation: tonDiskSpin 14s linear infinite;
+}
+
+.ton618-disk-inner {
+  transform-origin: 20px 20px;
+  animation: tonDiskSpinReverse 9s linear infinite;
+}
+
+.ton618-jet {
+  transform-origin: 20px 20px;
+  animation: tonJetPulse 3.2s ease-in-out infinite;
+}
+
+@keyframes tonDiskSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes tonDiskSpinReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes tonJetPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ton618-disk,
+  .ton618-disk-inner,
+  .ton618-jet {
+    animation: none;
+  }
 }
 
 .brand-mark__sub {
