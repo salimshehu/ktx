@@ -24,6 +24,19 @@ export async function initDatabase() {
       lead_role TEXT NOT NULL DEFAULT 'Field Engineering Team'
     );
 
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      phone_number TEXT NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      location TEXT NOT NULL,
+      id_type TEXT NOT NULL DEFAULT 'NIN',
+      id_number TEXT NOT NULL,
+      id_verification_status TEXT NOT NULL DEFAULT 'pending',
+      selected_services JSONB NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
     CREATE TABLE IF NOT EXISTS farms (
       id SERIAL PRIMARY KEY,
       farmer_name TEXT NOT NULL,

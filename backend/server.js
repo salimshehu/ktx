@@ -314,6 +314,12 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
+        if (req.method === 'GET' && url.pathname === '/api/admin/users') {
+          const { rows } = await pool.query('SELECT * FROM users ORDER BY id DESC LIMIT 50');
+          sendJson(res, 200, { users: rows }, secHeaders);
+          return;
+        }
+
         if (req.method === 'GET' && url.pathname === '/api/admin/telemetry') {
           const { rows } = await pool.query('SELECT * FROM telemetry_logs ORDER BY id DESC LIMIT 20');
           sendJson(res, 200, { logs: rows }, secHeaders);
@@ -438,6 +444,39 @@ const server = http.createServer(async (req, res) => {
       }
       const recommendation = await recommendCropForPolygon(pool, coordinates, body.current_conditions || {});
       sendJson(res, 200, recommendation, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/users/register') {
+      const body = await readJsonBody(req);
+      const fullName = String(body.full_name || '').trim();
+      const phoneNumber = String(body.phone_number || '').trim();
+      const email = String(body.email || '').trim();
+      const location = String(body.location || '').trim();
+      const idType = String(body.id_type || 'NIN').trim();
+      const idNumber = String(body.id_number || '').trim();
+      const allowedServices = ['farmS', 'Vmines', 'Biotx', 'techx'];
+      const selectedServices = Array.isArray(body.selected_services)
+        ? body.selected_services.filter((s) => allowedServices.includes(s))
+        : [];
+
+      if (!fullName || !phoneNumber || !location || !idNumber || selectedServices.length === 0) {
+        sendJson(
+          res,
+          400,
+          { error: 'Full name, phone number, location, verifiable ID, and at least one selected service are required.' },
+          secHeaders
+        );
+        return;
+      }
+
+      const { rows } = await pool.query(
+        `INSERT INTO users (full_name, phone_number, email, location, id_type, id_number, id_verification_status, selected_services)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7::jsonb)
+         RETURNING id, full_name, phone_number, email, location, id_type, id_verification_status, selected_services, created_at`,
+        [fullName, phoneNumber, email, location, idType, idNumber, JSON.stringify(selectedServices)]
+      );
+      sendJson(res, 201, { user: rows[0], status: 'registered' }, secHeaders);
       return;
     }
 

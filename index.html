@@ -43,6 +43,7 @@
           <li><a href="#active-sector-panel" id="nav-vmines" data-open-sector="vmines-workspace">Vmines</a></li>
           <li><a href="#active-sector-panel" id="nav-techx" data-open-sector="techx-workspace">techx</a></li>
           <li><a href="#active-sector-panel" id="nav-biotx" data-open-sector="biotx-workspace">Biotx</a></li>
+          <li><a href="#register" id="nav-register">Register</a></li>
           <li><a href="#reviews" id="nav-reviews">Reviews</a></li>
         </ul>
       </nav>
@@ -58,7 +59,7 @@
   </header>
 
   <main id="top">
-    <!-- Hero: TX & Description on Left, 4 Sector Phrases Beside It on Right -->
+    <!-- Hero: TX & Description on Left, 4 Sector Advertising Image Tiles on Right -->
     <section class="hero" aria-labelledby="hero-heading">
       <div class="container hero-grid">
         <div class="hero-content">
@@ -104,6 +105,102 @@
               <strong>See the World in <em>techx</em></strong>
             </div>
           </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- User Registration & Service Selection -->
+    <section class="section" id="register" aria-labelledby="register-heading" style="padding-block: clamp(2.5rem, 5vw, 4rem);">
+      <div class="container">
+        <div class="hub-card" style="max-width: 920px; margin-inline: auto;">
+          <div>
+            <span class="eyebrow">Get Started With TX</span>
+            <h2 class="section-title" id="register-heading" style="font-size: clamp(1.5rem, 2.4vw, 2rem); margin-top: 0.25rem;">
+              Register &amp; Select Your Services
+            </h2>
+            <p style="color: var(--ink-secondary); font-size: 0.95rem; margin-top: 0.35rem;">
+              Create your TX profile once, verify your identity later, and choose the platform(s) you want to launch right away.
+            </p>
+          </div>
+
+          <form id="user-reg-form" style="display: grid; gap: 1.15rem;" novalidate>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="user-full-name">Full Name</label>
+                <input type="text" id="user-full-name" name="full_name" placeholder="Amina Bello" required />
+              </div>
+              <div class="form-field">
+                <label for="user-phone">Phone Number</label>
+                <input type="tel" id="user-phone" name="phone_number" placeholder="+234 803 451 9021" required />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="user-email">Email (Optional)</label>
+                <input type="email" id="user-email" name="email" placeholder="amina@enterprise.com" />
+              </div>
+              <div class="form-field">
+                <label for="user-location">Location (State / City)</label>
+                <input type="text" id="user-location" name="location" placeholder="Kano, Dawakin Tofa" required />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="user-id-type">Verifiable ID Type</label>
+                <select id="user-id-type" name="id_type" required>
+                  <option value="NIN">National Identification Number (NIN)</option>
+                  <option value="Voter's Card">Permanent Voter's Card (PVC)</option>
+                  <option value="National Passport">International / National Passport</option>
+                  <option value="Driver's License">Driver's License</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="user-id-number">ID / NIN Number (Validated Later)</label>
+                <input type="text" id="user-id-number" name="id_number" placeholder="48291038471" required />
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label>Select Service(s) to Use</label>
+              <div class="service-select-grid" role="group" aria-label="Select TX Services">
+                <label class="service-option">
+                  <input type="checkbox" name="selected_services" value="farmS" checked />
+                  <span>
+                    <strong>farmS</strong>
+                    <small>Precision Agriculture</small>
+                  </span>
+                </label>
+                <label class="service-option">
+                  <input type="checkbox" name="selected_services" value="Vmines" />
+                  <span>
+                    <strong>Vmines</strong>
+                    <small>Mining Tech</small>
+                  </span>
+                </label>
+                <label class="service-option">
+                  <input type="checkbox" name="selected_services" value="Biotx" />
+                  <span>
+                    <strong>Biotx</strong>
+                    <small>Biotechnology</small>
+                  </span>
+                </label>
+                <label class="service-option">
+                  <input type="checkbox" name="selected_services" value="techx" />
+                  <span>
+                    <strong>techx</strong>
+                    <small>AI &amp; ML</small>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn--primary" id="user-reg-submit-btn">
+              Register &amp; Launch Selected Service &rarr;
+            </button>
+            <div class="form-feedback" id="user-reg-feedback" role="status" aria-live="polite"></div>
+          </form>
         </div>
       </div>
     </section>

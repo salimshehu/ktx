@@ -85,12 +85,13 @@ async function handleLogout() {
 async function loadDashboard() {
   try {
     const opts = { credentials: 'same-origin' };
-    const [healthRes, divRes, inqRes, telRes, farmsRes] = await Promise.all([
+    const [healthRes, divRes, inqRes, telRes, farmsRes, usersRes] = await Promise.all([
       fetch(`${API_BASE}/health`, opts),
       fetch(`${API_BASE}/divisions`, opts),
       fetch(`${API_BASE}/inquiries`, opts),
       fetch(`${API_BASE}/telemetry`, opts),
       fetch(`${API_BASE}/farms`, opts),
+      fetch(`${API_BASE}/users`, opts),
     ]);
 
     if (healthRes.status === 401) {
@@ -103,6 +104,7 @@ async function loadDashboard() {
     const inqData = await inqRes.json();
     const telData = await telRes.json();
     const farmsData = await farmsRes.json();
+    const usersData = await usersRes.json();
 
     document.getElementById('admin-pg-badge').textContent = `${health.engine.toUpperCase()} // ${health.database}`;
     document.getElementById('stat-engine').textContent = 'PostgreSQL 16';
@@ -117,9 +119,35 @@ async function loadDashboard() {
     renderTelemetry(logs);
 
     renderFarms(farmsData.farms || []);
+    renderUsers(usersData.users || []);
   } catch {
     document.getElementById('admin-pg-badge').textContent = 'API Offline';
   }
+}
+
+function renderUsers(users) {
+  const tbody = document.getElementById('users-tbody');
+  const badge = document.getElementById('stat-users-badge');
+  if (badge) badge.textContent = `${users.length} Users`;
+  if (!tbody) return;
+
+  if (!users.length) {
+    tbody.innerHTML = '<tr><td colspan="5">No users registered yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = users
+    .map(
+      (u) => `
+      <tr>
+        <td>#${u.id}</td>
+        <td><strong>${escapeHtml(u.full_name)}</strong><br /><small>${escapeHtml(u.phone_number)}</small></td>
+        <td>${escapeHtml(u.location)}</td>
+        <td>${escapeHtml(u.id_type)}: ${escapeHtml(u.id_number)} (${escapeHtml(u.id_verification_status)})</td>
+        <td>${(u.selected_services || []).map((s) => `<span class="badge-tag">${escapeHtml(s)}</span>`).join(' ')}</td>
+      </tr>`
+    )
+    .join('');
 }
 
 function renderFarms(farms) {

@@ -13,7 +13,8 @@ document.addEventListener('DOMContentLoaded', () => {
   registerServiceWorker();
   initHeaderScroll();
   initMobileNav();
-  initSectorToggles();
+  const sectorApi = initSectorToggles();
+  initUserRegistration(sectorApi);
   initFarmerHub();
   initSectorPreviews();
   initReviews();
@@ -129,6 +130,79 @@ function initSectorToggles() {
   });
 
   closeBtn?.addEventListener('click', closeAll);
+  return { openSector };
+}
+
+function initUserRegistration(sectorApi) {
+  const form = document.getElementById('user-reg-form');
+  const feedback = document.getElementById('user-reg-feedback');
+  if (!form || !feedback) return;
+
+  const SERVICE_TO_WORKSPACE = {
+    farmS: 'farms-workspace',
+    Vmines: 'vmines-workspace',
+    Biotx: 'biotx-workspace',
+    techx: 'techx-workspace',
+  };
+
+  function prefillFarmForm(user) {
+    const fName = document.getElementById('farm-farmer-name');
+    const fPhone = document.getElementById('farm-phone');
+    const fLoc = document.getElementById('farm-location');
+    const fIdType = document.getElementById('farm-id-type');
+    const fIdNum = document.getElementById('farm-id-number');
+    if (fName && !fName.value) fName.value = user.full_name || '';
+    if (fPhone && !fPhone.value) fPhone.value = user.phone_number || '';
+    if (fLoc && !fLoc.value) fLoc.value = user.location || '';
+    if (fIdType && user.id_type) fIdType.value = user.id_type;
+    if (fIdNum && !fIdNum.value) fIdNum.value = user.id_number || '';
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const full_name = form.full_name.value.trim();
+    const phone_number = form.phone_number.value.trim();
+    const email = form.email.value.trim();
+    const location = form.location.value.trim();
+    const id_type = form.id_type.value;
+    const id_number = form.id_number.value.trim();
+    const selected_services = Array.from(form.querySelectorAll('input[name="selected_services"]:checked')).map((el) => el.value);
+
+    if (!full_name || !phone_number || !location || !id_number || !selected_services.length) {
+      feedback.textContent = 'Please complete your details, ID number, and select at least one service.';
+      feedback.classList.add('is-visible');
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/users/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ full_name, phone_number, email, location, id_type, id_number, selected_services }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        try {
+          localStorage.setItem('tx_registered_user_v1', JSON.stringify(data.user));
+        } catch {
+          // ignore
+        }
+        feedback.textContent = `Welcome, ${full_name}! Registered with ${selected_services.join(', ')}. Launching ${selected_services[0]}...`;
+        feedback.classList.add('is-visible');
+        if (selected_services.includes('farmS')) {
+          prefillFarmForm(data.user);
+        }
+        const targetWs = SERVICE_TO_WORKSPACE[selected_services[0]];
+        if (targetWs && sectorApi) sectorApi.openSector(targetWs);
+        return;
+      }
+    } catch {
+      // ignore
+    }
+
+    feedback.textContent = 'Unable to register right now. Please try again.';
+    feedback.classList.add('is-visible');
+  });
 }
 
 /* Interactive Previews & Simulators for Vmines, techx, and Biotx */
