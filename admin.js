@@ -138,8 +138,16 @@ function renderFarms(farms) {
       (f) => `
       <tr>
         <td>#${f.id}</td>
-        <td><strong>${escapeHtml(f.farmer_name)}</strong><br /><small>${escapeHtml(f.contact)}</small></td>
-        <td><strong>${escapeHtml(f.farm_name)}</strong><br /><small>${escapeHtml(f.crop_type)}</small></td>
+        <td>
+          <strong>${escapeHtml(f.farmer_name)}</strong><br />
+          <small>${escapeHtml(f.phone_number || f.contact)}</small><br />
+          <small>${escapeHtml(f.location || '—')}</small>
+        </td>
+        <td>
+          <strong>${escapeHtml(f.farm_name)}</strong><br />
+          <small>${escapeHtml(f.crop_type)}</small><br />
+          <small>${escapeHtml(f.id_type || 'NIN')}: ${escapeHtml(f.id_number || '—')} (${escapeHtml(f.id_verification_status || 'pending')})</small>
+        </td>
         <td>${f.area_hectares} ha (${(f.coordinates || []).length} GPS pts)</td>
         <td><span class="badge-tag">${escapeHtml(f.plan_tier.toUpperCase())}</span></td>
       </tr>`

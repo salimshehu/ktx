@@ -27,7 +27,12 @@ export async function initDatabase() {
     CREATE TABLE IF NOT EXISTS farms (
       id SERIAL PRIMARY KEY,
       farmer_name TEXT NOT NULL,
-      contact TEXT NOT NULL,
+      contact TEXT NOT NULL DEFAULT '',
+      phone_number TEXT NOT NULL DEFAULT '',
+      location TEXT NOT NULL DEFAULT '',
+      id_type TEXT NOT NULL DEFAULT 'NIN',
+      id_number TEXT NOT NULL DEFAULT '',
+      id_verification_status TEXT NOT NULL DEFAULT 'pending',
       farm_name TEXT NOT NULL,
       crop_type TEXT NOT NULL,
       plan_tier TEXT NOT NULL DEFAULT 'free',
@@ -100,6 +105,12 @@ export async function initDatabase() {
   await pool.query(`
     ALTER TABLE divisions
     ADD COLUMN IF NOT EXISTS lead_role TEXT NOT NULL DEFAULT 'Field Engineering Team';
+    ALTER TABLE farms
+    ADD COLUMN IF NOT EXISTS phone_number TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS id_type TEXT NOT NULL DEFAULT 'NIN',
+    ADD COLUMN IF NOT EXISTS id_number TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS id_verification_status TEXT NOT NULL DEFAULT 'pending';
   `);
 
   const { rows: farmCount } = await pool.query('SELECT COUNT(*)::int AS count FROM farms');
@@ -111,11 +122,16 @@ export async function initDatabase() {
       { lat: 11.981, lng: 8.5238 },
     ];
     await pool.query(
-      `INSERT INTO farms (farmer_name, contact, farm_name, crop_type, plan_tier, coordinates, area_hectares)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+      `INSERT INTO farms (farmer_name, contact, phone_number, location, id_type, id_number, id_verification_status, farm_name, crop_type, plan_tier, coordinates, area_hectares)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12)`,
       [
         'Ibrahim Musa',
-        'ibrahim.musa@savannafarms.ng',
+        '+234 803 451 9021',
+        '+234 803 451 9021',
+        'Kano, Dawakin Tofa',
+        'NIN',
+        '48291038471',
+        'pending',
         'Kano North Maize Block',
         'Maize',
         'pro',

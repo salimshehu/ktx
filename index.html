@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="index.css" />
 </head>
 <body>
-  <!-- Elegant Header with Sector Links -->
+  <!-- Header: Logo + Sector Links -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
       <a href="#top" class="brand-mark" id="brand-logo" aria-label="TX Home">
@@ -23,10 +23,10 @@
 
       <nav aria-label="Tech Sectors & Company">
         <ul class="nav-links" id="primary-nav">
-          <li><a href="#farms" id="nav-farms">farmS</a></li>
-          <li><a href="#vmines" id="nav-vmines">Vmines</a></li>
-          <li><a href="#techx" id="nav-techx">techx</a></li>
-          <li><a href="#biotx" id="nav-biotx">Biotx</a></li>
+          <li><a href="#farms" id="nav-farms" data-open-sector="farms-workspace">farmS</a></li>
+          <li><a href="#vmines" id="nav-vmines" data-open-sector="vmines-workspace">Vmines</a></li>
+          <li><a href="#techx" id="nav-techx" data-open-sector="techx-workspace">techx</a></li>
+          <li><a href="#biotx" id="nav-biotx" data-open-sector="biotx-workspace">Biotx</a></li>
           <li><a href="#reviews" id="nav-reviews">Reviews</a></li>
           <li><a href="#company" id="nav-company">The Company</a></li>
         </ul>
@@ -44,7 +44,7 @@
   </header>
 
   <main id="top">
-    <!-- Elegant Daylight Hero -->
+    <!-- Clean Hero: Company Heading, Description & Sector Overview -->
     <section class="hero" aria-labelledby="hero-heading">
       <div class="container hero-grid">
         <div class="hero-content">
@@ -54,16 +54,16 @@
             Your tech solution for every sector.
           </p>
           <p style="color: var(--ink-secondary); max-width: 54ch;">
-            From smallholder and commercial estates on <strong>farmS</strong>, to geological extraction on <strong>Vmines</strong>, edge intelligence on <strong>techx</strong>, and wet-lab bio-foundries on <strong>Biotx</strong>—every platform is built by field practitioners.
+            TX builds practical, human-centered technology across four specialized sectors—<strong>farmS</strong> (Precision Agriculture), <strong>Vmines</strong> (Mining Tech), <strong>techx</strong> (AI &amp; ML), and <strong>Biotx</strong> (Biotechnology).
           </p>
 
           <div class="hero-actions">
-            <a href="#farms" class="btn btn--primary" id="hero-explore-btn">
-              Explore farmS
+            <a href="#farms" class="btn btn--primary" id="hero-explore-btn" data-open-sector="farms-workspace">
+              Open farmS
               <span class="btn__arrow" aria-hidden="true">&rarr;</span>
             </a>
             <a href="#company" class="btn btn--secondary" id="hero-company-btn">
-              About The Company
+              The Company
             </a>
           </div>
         </div>
@@ -72,7 +72,7 @@
           <canvas id="hero-telemetry-canvas"></canvas>
           <div class="hero-visual__caption">
             <div>
-              <div class="hero-visual__title">TX FieldOS // 2026 Platform Suite</div>
+              <div class="hero-visual__title">TX FieldOS // Platform Suite</div>
               <div class="hero-visual__sub">farmS &middot; Vmines &middot; techx &middot; Biotx</div>
             </div>
             <div class="hero-visual__coords">11.98&deg; N &middot; 8.52&deg; E</div>
@@ -81,157 +81,187 @@
       </div>
     </section>
 
-    <!-- 01. farmS — Precision Agriculture Section -->
+    <!-- 01. farmS — Precision Agriculture Sector (Interactive Tools Inside) -->
     <section class="section section--sage" id="farms" aria-labelledby="farms-heading">
       <div class="container">
-        <div class="section-header" style="margin-bottom: 1.5rem;">
+        <div class="section-header" style="margin-bottom: 1.25rem;">
           <div class="section-header__text">
-            <span class="eyebrow">01 · Precision Agriculture Hub</span>
+            <span class="eyebrow">01 · Precision Agriculture</span>
             <h2 class="section-title" id="farms-heading">farmS</h2>
             <p class="lead" id="fs-summary">
-              2026 Update: Walk-around GPS perimeter mapping, historical crop suitability analysis, and in-field observation navigation—available online and offline.
+              Walk-around GPS farm registration, historical crop suitability analysis, weather &amp; NDVI health, and offline field observation navigation.
             </p>
-            <div class="app-badges" aria-label="farmS Mobile App">
-              <a href="#farm-reg-form" class="app-badge" id="badge-google-play">
-                <span>&#9654;</span>
-                <span><span class="app-badge__sub">Android Field App</span>Google Play</span>
-              </a>
-              <a href="#farm-reg-form" class="app-badge" id="badge-icloud">
-                <span>&#9729;</span>
-                <span><span class="app-badge__sub">iOS &amp; iCloud Sync</span>App Store</span>
-              </a>
-              <span class="app-badge" id="offline-status-bar" style="font-family: var(--font-mono); font-size: 0.78rem;">
-                Online · Offline Cache Ready
-              </span>
-            </div>
           </div>
+          <button type="button" class="btn btn--primary sector-toggle-btn" id="toggle-farms-btn" data-sector-target="farms-workspace" aria-expanded="false">
+            Open farmS Tools
+          </button>
         </div>
 
-        <div class="hub-grid">
-          <!-- Interactive Walk-Around Farm Registration -->
-          <form class="hub-card" id="farm-reg-form" novalidate>
-            <h3 style="font-size: 1.2rem;">Register Farm with Walk-Around GPS</h3>
-            <div class="form-row">
-              <div class="form-field">
-                <label for="farm-farmer-name">Farmer Name</label>
-                <input type="text" id="farm-farmer-name" name="farmer_name" placeholder="Amina Bello" required />
-              </div>
-              <div class="form-field">
-                <label for="farm-contact">Phone / Email (Play or iCloud)</label>
-                <input type="text" id="farm-contact" name="contact" placeholder="amina@farm.ng" required />
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="form-field">
-                <label for="farm-name">Farm Name</label>
-                <input type="text" id="farm-name" name="farm_name" placeholder="Zaria South Plot" required />
-              </div>
-              <div class="form-field">
-                <label for="farm-crop">Crop</label>
-                <select id="farm-crop" name="crop_type">
-                  <option value="Maize">Maize</option>
-                  <option value="Rice">Rice</option>
-                  <option value="Sorghum">Sorghum</option>
-                  <option value="Soybean">Soybean</option>
-                  <option value="Cassava">Cassava</option>
-                </select>
-              </div>
-            </div>
-            <div class="form-field">
-              <label for="farm-plan">Plan</label>
-              <select id="farm-plan" name="plan_tier">
-                <option value="free">Free Tier (Weather + Basic NDVI)</option>
-                <option value="pro">Pro Subscription ($12/mo — Daily Crop Health &amp; Agronomist)</option>
-                <option value="enterprise">Enterprise / Cooperative</option>
-              </select>
-            </div>
+        <div class="sector-workspace" id="farms-workspace" hidden>
+          <div class="app-badges" aria-label="farmS Mobile App" style="margin-bottom: 1.5rem;">
+            <a href="#farm-reg-form" class="app-badge" id="badge-google-play">
+              <span>&#9654;</span>
+              <span><span class="app-badge__sub">Android Field App</span>Google Play</span>
+            </a>
+            <a href="#farm-reg-form" class="app-badge" id="badge-icloud">
+              <span>&#9729;</span>
+              <span><span class="app-badge__sub">iOS &amp; iCloud Sync</span>App Store</span>
+            </a>
+            <span class="app-badge" id="offline-status-bar" style="font-family: var(--font-mono); font-size: 0.78rem;">
+              Online · Offline Cache Ready
+            </span>
+          </div>
 
-            <div class="walk-mapper">
-              <div class="walk-mapper__toolbar">
-                <span class="eyebrow" style="font-size: 0.7rem;">Walk-Around Perimeter</span>
-                <div style="display: flex; gap: 0.4rem;">
-                  <button type="button" class="btn-sm" id="btn-sim-walk">Simulate Walk</button>
-                  <button type="button" class="btn-sm" id="btn-device-gps">Device GPS</button>
-                  <button type="button" class="btn-sm" id="btn-clear-walk">Clear</button>
+          <div class="hub-grid">
+            <!-- Farmer Registration Form (Name, Phone, Location, NIN/Verifiable ID, Walk-Around GPS) -->
+            <form class="hub-card" id="farm-reg-form" novalidate>
+              <h3 style="font-size: 1.2rem;">Register Farmer &amp; Farm</h3>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="farm-farmer-name">Farmer Full Name</label>
+                  <input type="text" id="farm-farmer-name" name="farmer_name" placeholder="Amina Bello" required />
+                </div>
+                <div class="form-field">
+                  <label for="farm-phone">Phone Number</label>
+                  <input type="tel" id="farm-phone" name="phone_number" placeholder="+234 803 451 9021" required />
                 </div>
               </div>
-              <canvas id="walk-canvas" class="walk-canvas" width="520" height="170" aria-label="Walk-around farm boundary"></canvas>
-              <div class="walk-coords-meta">
-                <span id="walk-points-count">0 points</span>
-                <strong id="walk-area-display">0.00 ha</strong>
+
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="farm-location">Location (State / LGA / Town)</label>
+                  <input type="text" id="farm-location" name="location" placeholder="Kano, Dawakin Tofa" required />
+                </div>
+                <div class="form-field">
+                  <label for="farm-name">Farm / Plot Name</label>
+                  <input type="text" id="farm-name" name="farm_name" placeholder="Zaria South Plot" required />
+                </div>
               </div>
-              <div id="walk-crop-preview" style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--accent-pine); padding-top: 0.25rem;">
-                Map &ge; 3 boundary points to preview historical crop suitability.
+
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="farm-id-type">Verifiable ID Type</label>
+                  <select id="farm-id-type" name="id_type" required>
+                    <option value="NIN">National Identification Number (NIN)</option>
+                    <option value="Voter's Card">Permanent Voter's Card (PVC)</option>
+                    <option value="National Passport">International / National Passport</option>
+                    <option value="Driver's License">Driver's License</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="farm-id-number">NIN / ID Number (Validated Later)</label>
+                  <input type="text" id="farm-id-number" name="id_number" placeholder="48291038471" required />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="farm-crop">Crop</label>
+                  <select id="farm-crop" name="crop_type">
+                    <option value="Maize">Maize</option>
+                    <option value="Rice">Rice</option>
+                    <option value="Sorghum">Sorghum</option>
+                    <option value="Soybean">Soybean</option>
+                    <option value="Cassava">Cassava</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="farm-plan">Plan</label>
+                  <select id="farm-plan" name="plan_tier">
+                    <option value="free">Free Tier (Weather + Basic NDVI)</option>
+                    <option value="pro">Pro Subscription ($12/mo)</option>
+                    <option value="enterprise">Enterprise / Cooperative</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="walk-mapper">
+                <div class="walk-mapper__toolbar">
+                  <span class="eyebrow" style="font-size: 0.7rem;">Walk-Around Perimeter GPS</span>
+                  <div style="display: flex; gap: 0.4rem;">
+                    <button type="button" class="btn-sm" id="btn-sim-walk">Simulate Walk</button>
+                    <button type="button" class="btn-sm" id="btn-device-gps">Device GPS</button>
+                    <button type="button" class="btn-sm" id="btn-clear-walk">Clear</button>
+                  </div>
+                </div>
+                <canvas id="walk-canvas" class="walk-canvas" width="520" height="170" aria-label="Walk-around farm boundary"></canvas>
+                <div class="walk-coords-meta">
+                  <span id="walk-points-count">0 points</span>
+                  <strong id="walk-area-display">0.00 ha</strong>
+                </div>
+                <div id="walk-crop-preview" style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--accent-pine); padding-top: 0.25rem;">
+                  Map &ge; 3 boundary points to preview historical crop suitability.
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn--primary" id="farm-submit-btn">Register Farm &rarr;</button>
+              <div class="form-feedback" id="farm-reg-feedback" role="status" aria-live="polite"></div>
+            </form>
+
+            <!-- Live Crop Health, Suitability & Weather -->
+            <div class="hub-card" id="farm-insights-panel">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <h3 style="font-size: 1.2rem;">Crop Health &amp; Suitability</h3>
+                <select id="registered-farm-select" aria-label="Select registered farm" style="padding: 0.4rem 0.65rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-primary); font-size: 0.82rem;">
+                  <option value="">Loading farms...</option>
+                </select>
+              </div>
+              <div id="farm-meta-bar" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-secondary);"></div>
+              <div class="insights-grid">
+                <div class="insight-tile">
+                  <div class="insight-tile__label">Weather</div>
+                  <div class="insight-tile__val" id="ins-temp">—</div>
+                  <div class="insight-tile__sub" id="ins-forecast">—</div>
+                </div>
+                <div class="insight-tile">
+                  <div class="insight-tile__label">Crop Health</div>
+                  <div class="insight-tile__val" id="ins-ndvi">—</div>
+                  <div class="insight-tile__sub" id="ins-ndvi-status">—</div>
+                </div>
+                <div class="insight-tile">
+                  <div class="insight-tile__label">Best Suited Crop</div>
+                  <div class="insight-tile__val" id="ins-best-crop">—</div>
+                  <div class="insight-tile__sub" id="ins-best-crop-sub">Historical moisture &amp; NPK</div>
+                </div>
+                <div class="insight-tile">
+                  <div class="insight-tile__label">Soil Moisture</div>
+                  <div class="insight-tile__val" id="ins-moisture">—</div>
+                  <div class="insight-tile__sub" id="ins-irrigation">—</div>
+                </div>
+              </div>
+              <div class="insight-tile">
+                <div class="insight-tile__label">Pest &amp; Agronomist Advisory</div>
+                <div class="insight-tile__val" style="font-size: 0.95rem;" id="ins-pest">—</div>
+                <div class="insight-tile__sub" id="ins-agronomist">—</div>
               </div>
             </div>
+          </div>
 
-            <button type="submit" class="btn btn--primary" id="farm-submit-btn">Register Farm &rarr;</button>
-            <div class="form-feedback" id="farm-reg-feedback" role="status" aria-live="polite"></div>
-          </form>
-
-          <!-- Live Crop Health & Weather Preview -->
-          <div class="hub-card" id="farm-insights-panel">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-              <h3 style="font-size: 1.2rem;">Live Crop Health &amp; Suitability</h3>
-              <select id="registered-farm-select" aria-label="Select registered farm" style="padding: 0.4rem 0.65rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-primary); font-size: 0.82rem;">
-                <option value="">Loading farms...</option>
+          <!-- Precision In-Field Observation Navigator -->
+          <div class="hub-card" id="obs-navigator-card" style="margin-top: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+              <div>
+                <span class="eyebrow" style="font-size: 0.7rem;">In-Field Observation Navigation (Offline-Ready)</span>
+                <h3 style="font-size: 1.2rem; margin-top: 0.2rem;">Field Observation Navigator</h3>
+              </div>
+              <select id="obs-select" aria-label="Select field observation" style="padding: 0.45rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-primary); font-size: 0.85rem;">
+                <option value="">Loading observations...</option>
               </select>
             </div>
-            <div id="farm-meta-bar" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-secondary);"></div>
-            <div class="insights-grid">
-              <div class="insight-tile">
-                <div class="insight-tile__label">Weather</div>
-                <div class="insight-tile__val" id="ins-temp">—</div>
-                <div class="insight-tile__sub" id="ins-forecast">—</div>
-              </div>
-              <div class="insight-tile">
-                <div class="insight-tile__label">Crop Health</div>
-                <div class="insight-tile__val" id="ins-ndvi">—</div>
-                <div class="insight-tile__sub" id="ins-ndvi-status">—</div>
-              </div>
-              <div class="insight-tile">
-                <div class="insight-tile__label">Best Suited Crop</div>
-                <div class="insight-tile__val" id="ins-best-crop">—</div>
-                <div class="insight-tile__sub" id="ins-best-crop-sub">Historical moisture &amp; NPK</div>
-              </div>
-              <div class="insight-tile">
-                <div class="insight-tile__label">Soil Moisture</div>
-                <div class="insight-tile__val" id="ins-moisture">—</div>
-                <div class="insight-tile__sub" id="ins-irrigation">—</div>
-              </div>
-            </div>
-            <div class="insight-tile">
-              <div class="insight-tile__label">Pest &amp; Agronomist Advisory</div>
-              <div class="insight-tile__val" style="font-size: 0.95rem;" id="ins-pest">—</div>
-              <div class="insight-tile__sub" id="ins-agronomist">—</div>
-            </div>
-          </div>
-        </div>
 
-        <!-- Precision In-Field Observation Navigator (Online + Offline) -->
-        <div class="hub-card" id="obs-navigator-card" style="margin-top: 1.5rem;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
-            <div>
-              <span class="eyebrow" style="font-size: 0.7rem;">In-Field Observation Navigation (Offline-Ready)</span>
-              <h3 style="font-size: 1.2rem; margin-top: 0.2rem;">Field Observation Navigator</h3>
-            </div>
-            <select id="obs-select" aria-label="Select field observation" style="padding: 0.45rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-primary); font-size: 0.85rem;">
-              <option value="">Loading observations...</option>
-            </select>
-          </div>
-
-          <div class="hub-grid" style="gap: 1.25rem; align-items: center;">
-            <canvas id="obs-nav-canvas" class="walk-canvas" width="520" height="200" aria-label="Farm boundary and observation GPS map"></canvas>
-            <div style="display: flex; flex-direction: column; gap: 0.85rem;">
-              <div class="insight-tile">
-                <div class="insight-tile__label">Turn-by-Turn Field Guidance</div>
-                <div class="insight-tile__val" style="font-size: 1.05rem;" id="obs-nav-guidance">Select an observation to start navigation.</div>
-                <div class="insight-tile__sub" id="obs-nav-details">—</div>
-              </div>
-              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                <button type="button" class="btn btn--primary" id="btn-obs-gps" style="padding: 0.6rem 1rem; font-size: 0.85rem;">Take Me There (GPS)</button>
-                <button type="button" class="btn btn--secondary" id="btn-obs-sim" style="padding: 0.6rem 1rem; font-size: 0.85rem;">Simulate Walk Step</button>
-                <button type="button" class="btn-sm" id="btn-obs-resolve">Mark Resolved</button>
+            <div class="hub-grid" style="gap: 1.25rem; align-items: center;">
+              <canvas id="obs-nav-canvas" class="walk-canvas" width="520" height="200" aria-label="Farm boundary and observation GPS map"></canvas>
+              <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                <div class="insight-tile">
+                  <div class="insight-tile__label">Turn-by-Turn Field Guidance</div>
+                  <div class="insight-tile__val" style="font-size: 1.05rem;" id="obs-nav-guidance">Select an observation to start navigation.</div>
+                  <div class="insight-tile__sub" id="obs-nav-details">—</div>
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                  <button type="button" class="btn btn--primary" id="btn-obs-gps" style="padding: 0.6rem 1rem; font-size: 0.85rem;">Take Me There (GPS)</button>
+                  <button type="button" class="btn btn--secondary" id="btn-obs-sim" style="padding: 0.6rem 1rem; font-size: 0.85rem;">Simulate Walk Step</button>
+                  <button type="button" class="btn-sm" id="btn-obs-resolve">Mark Resolved</button>
+                </div>
               </div>
             </div>
           </div>
@@ -242,20 +272,20 @@
     <!-- 02. Vmines — Mining Tech Solutions -->
     <section class="section" id="vmines" aria-labelledby="vmines-heading">
       <div class="container">
-        <div class="sector-split">
-          <div class="sector-split__info">
+        <div class="section-header" style="margin-bottom: 1.25rem;">
+          <div class="section-header__text">
             <span class="eyebrow eyebrow--ochre">02 · Mining Tech Solutions</span>
             <h2 class="section-title" id="vmines-heading">Vmines</h2>
             <p class="lead">
-              2026 Update: Inline conveyor XRF ore sorting and sub-millimeter pit-wall radar, cutting haulage &amp; reagent waste by 38%.
+              Inline conveyor XRF ore sorting, sub-millimeter pit-wall radar, and autonomous haulage dispatch.
             </p>
-            <ul class="explorer-panel__list">
-              <li>Real-time ore-grade assay in &lt; 120 ms before primary milling</li>
-              <li>24/7 geotechnical slope-stability radar monitored by site geologists</li>
-              <li>Operator-assisted electric haulage dispatch</li>
-            </ul>
           </div>
+          <button type="button" class="btn btn--secondary sector-toggle-btn" data-sector-target="vmines-workspace" aria-expanded="false">
+            Open Vmines Tools
+          </button>
+        </div>
 
+        <div class="sector-workspace" id="vmines-workspace" hidden>
           <div class="sector-interactive-card">
             <div class="telemetry-header">
               <span class="telemetry-title">Vmines · Interactive Site Preview</span>
@@ -266,7 +296,7 @@
               <button type="button" class="tab-btn" aria-selected="false" data-vmines="radar">Slope Radar</button>
               <button type="button" class="tab-btn" aria-selected="false" data-vmines="fleet">Haulage Fleet</button>
             </div>
-            <div class="insights-grid" id="vmines-preview-grid">
+            <div class="insights-grid">
               <div class="insight-tile">
                 <div class="insight-tile__label">Primary Metric</div>
                 <div class="insight-tile__val" id="vm-m1-val">94.2%</div>
@@ -286,20 +316,20 @@
     <!-- 03. techx — AI & Machine Learning -->
     <section class="section section--alt" id="techx" aria-labelledby="techx-heading">
       <div class="container">
-        <div class="sector-split">
-          <div class="sector-split__info">
+        <div class="section-header" style="margin-bottom: 1.25rem;">
+          <div class="section-header__text">
             <span class="eyebrow">03 · AI &amp; Machine Learning</span>
             <h2 class="section-title" id="techx-heading">techx</h2>
             <p class="lead">
-              2026 Update: Air-gapped edge vision and geospatial transformers running at 8 ms latency with explainable human-in-the-loop alerts.
+              Air-gapped edge vision and geospatial transformers running at 8 ms latency with explainable human-in-the-loop alerts.
             </p>
-            <ul class="explorer-panel__list">
-              <li>Zero-cloud dependency on rugged industrial ARM &amp; GPU nodes</li>
-              <li>99.1% equipment &amp; crop anomaly recall rate</li>
-              <li>Visual sensor evidence surfaced for operator sign-off</li>
-            </ul>
           </div>
+          <button type="button" class="btn btn--secondary sector-toggle-btn" data-sector-target="techx-workspace" aria-expanded="false">
+            Open techx Tools
+          </button>
+        </div>
 
+        <div class="sector-workspace" id="techx-workspace" hidden>
           <div class="sector-interactive-card" style="background-color: #ffffff;">
             <div class="telemetry-header">
               <span class="telemetry-title">techx · Edge Model Explorer</span>
@@ -330,20 +360,20 @@
     <!-- 04. Biotx — Biotech Solutions -->
     <section class="section" id="biotx" aria-labelledby="biotx-heading">
       <div class="container">
-        <div class="sector-split">
-          <div class="sector-split__info">
+        <div class="section-header" style="margin-bottom: 1.25rem;">
+          <div class="section-header__text">
             <span class="eyebrow">04 · Biotech Technology</span>
             <h2 class="section-title" id="biotx-heading">Biotx</h2>
             <p class="lead">
-              2026 Update: Droplet microfluidic bio-foundries screening 45,000 microbial variants weekly for bio-fertilizers and tailings remediation.
+              Droplet microfluidic bio-foundries screening 45,000 microbial variants weekly for bio-fertilizers and tailings remediation.
             </p>
-            <ul class="explorer-panel__list">
-              <li>Nitrogen-fixing rhizosphere inoculants cutting synthetic urea by 41%</li>
-              <li>Acidophilic bio-leaching cultures detoxifying 88% of heavy-metal runoff</li>
-              <li>Multi-season greenhouse &amp; field validation</li>
-            </ul>
           </div>
+          <button type="button" class="btn btn--secondary sector-toggle-btn" data-sector-target="biotx-workspace" aria-expanded="false">
+            Open Biotx Tools
+          </button>
+        </div>
 
+        <div class="sector-workspace" id="biotx-workspace" hidden>
           <div class="sector-interactive-card">
             <div class="telemetry-header">
               <span class="telemetry-title">Biotx · Bio-Foundry Assay</span>
@@ -370,10 +400,10 @@
       </div>
     </section>
 
-    <!-- User & Partner Reviews -->
+    <!-- User Reviews -->
     <section class="section section--alt" id="reviews" aria-labelledby="reviews-heading">
       <div class="container">
-        <div class="section-header" style="margin-bottom: 2rem;">
+        <div class="section-header" style="margin-bottom: 1.75rem;">
           <div class="section-header__text">
             <span class="eyebrow eyebrow--ochre">Field Voices</span>
             <h2 class="section-title" id="reviews-heading">User Reviews</h2>
@@ -391,7 +421,7 @@
       </div>
     </section>
 
-    <!-- The Company — Complete Company Information & Contact -->
+    <!-- The Company -->
     <section class="section" id="company" aria-labelledby="company-heading">
       <div class="container contact-layout">
         <div class="contact-details">

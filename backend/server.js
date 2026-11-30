@@ -448,23 +448,31 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/farms') {
       const body = await readJsonBody(req);
       const farmerName = String(body.farmer_name || '').trim();
-      const contact = String(body.contact || '').trim();
+      const phoneNumber = String(body.phone_number || body.contact || '').trim();
+      const location = String(body.location || '').trim();
+      const idType = String(body.id_type || 'NIN').trim();
+      const idNumber = String(body.id_number || '').trim();
       const farmName = String(body.farm_name || '').trim();
       const cropType = String(body.crop_type || '').trim();
       const planTier = ['free', 'pro', 'enterprise'].includes(body.plan_tier) ? body.plan_tier : 'free';
       const coordinates = Array.isArray(body.coordinates) ? body.coordinates : [];
       const areaHectares = Number(body.area_hectares || 0);
 
-      if (!farmerName || !contact || !farmName || !cropType || coordinates.length < 3 || areaHectares <= 0) {
-        sendJson(res, 400, { error: 'Farmer details and at least 3 walk-around GPS coordinates are required.' }, secHeaders);
+      if (!farmerName || !phoneNumber || !location || !idNumber || !farmName || !cropType || coordinates.length < 3 || areaHectares <= 0) {
+        sendJson(
+          res,
+          400,
+          { error: 'Farmer name, phone number, location, verifiable ID (NIN/ID), farm name, and at least 3 GPS coordinates are required.' },
+          secHeaders
+        );
         return;
       }
 
       const { rows } = await pool.query(
-        `INSERT INTO farms (farmer_name, contact, farm_name, crop_type, plan_tier, coordinates, area_hectares)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
-         RETURNING id, farm_name, crop_type, plan_tier, coordinates, area_hectares`,
-        [farmerName, contact, farmName, cropType, planTier, JSON.stringify(coordinates), areaHectares]
+        `INSERT INTO farms (farmer_name, contact, phone_number, location, id_type, id_number, id_verification_status, farm_name, crop_type, plan_tier, coordinates, area_hectares)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10::jsonb, $11)
+         RETURNING id, farm_name, crop_type, plan_tier, location, id_type, id_verification_status, coordinates, area_hectares`,
+        [farmerName, phoneNumber, phoneNumber, location, idType, idNumber, farmName, cropType, planTier, JSON.stringify(coordinates), areaHectares]
       );
       sendJson(res, 201, { farm: rows[0], status: 'registered' }, secHeaders);
       return;

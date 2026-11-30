@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
   registerServiceWorker();
   initHeaderScroll();
   initMobileNav();
+  initSectorToggles();
   initHeroTelemetryCanvas();
   initFarmerHub();
   initSectorPreviews();
@@ -92,6 +93,34 @@ function initMobileNav() {
     link.addEventListener('click', () => {
       nav.classList.remove('is-open');
       toggleBtn.setAttribute('aria-expanded', 'false');
+    });
+  });
+}
+
+function initSectorToggles() {
+  function setWorkspaceOpen(targetId, open) {
+    const el = document.getElementById(targetId);
+    const btn = document.querySelector(`[data-sector-target="${targetId}"]`);
+    if (!el) return;
+    el.hidden = !open;
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(open));
+      const baseName = btn.textContent.replace(/^(Open|Close)\s+/, '');
+      btn.textContent = `${open ? 'Close' : 'Open'} ${baseName}`;
+    }
+  }
+
+  document.querySelectorAll('.sector-toggle-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.sectorTarget;
+      const el = document.getElementById(targetId);
+      if (el) setWorkspaceOpen(targetId, el.hidden);
+    });
+  });
+
+  document.querySelectorAll('[data-open-sector]').forEach((link) => {
+    link.addEventListener('click', () => {
+      setWorkspaceOpen(link.dataset.openSector, true);
     });
   });
 }
@@ -633,20 +662,23 @@ async function initFarmerHub() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const farmer_name = form.farmer_name.value.trim();
-    const contact = form.contact.value.trim();
+    const phone_number = form.phone_number.value.trim();
+    const location = form.location.value.trim();
+    const id_type = form.id_type.value;
+    const id_number = form.id_number.value.trim();
     const farm_name = form.farm_name.value.trim();
     const crop_type = form.crop_type.value;
     const plan_tier = form.plan_tier.value;
     const area_hectares = computeAreaHectares(points);
 
-    if (!farmer_name || !contact || !farm_name || points.length < 3 || area_hectares <= 0) {
-      feedback.textContent = 'Please enter farmer details and map at least 3 walk-around GPS points.';
+    if (!farmer_name || !phone_number || !location || !id_number || !farm_name || points.length < 3 || area_hectares <= 0) {
+      feedback.textContent = 'Please enter farmer name, phone, location, NIN/ID number, farm name, and map at least 3 GPS points.';
       feedback.classList.add('is-visible');
       return;
     }
 
     const coordinates = points.map((p) => ({ lat: p.lat, lng: p.lng }));
-    const payload = { farmer_name, contact, farm_name, crop_type, plan_tier, coordinates, area_hectares };
+    const payload = { farmer_name, phone_number, location, id_type, id_number, farm_name, crop_type, plan_tier, coordinates, area_hectares };
 
     try {
       const res = await fetch(`${API_BASE}/farms`, {
@@ -656,7 +688,7 @@ async function initFarmerHub() {
       });
       if (res.ok) {
         const saved = await res.json();
-        feedback.textContent = `Registered "${farm_name}" (${area_hectares} ha) to farmS!`;
+        feedback.textContent = `Registered "${farm_name}" (${area_hectares} ha) to farmS! ${id_type} (${id_number}) queued for verification.`;
         feedback.classList.add('is-visible');
         form.reset();
         points = [];
