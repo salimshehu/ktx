@@ -6,8 +6,8 @@ import { recommendBestCrop } from '/cropAdvisor.js';
 import { getNavigationGuidance } from '/fieldNavigator.js';
 
 const API_BASE = '/api';
-const CACHE_KEY = 'farmsense_offline_cache_v1';
-const SYNC_QUEUE_KEY = 'farmsense_sync_queue_v1';
+const CACHE_KEY = 'farms_offline_cache_v1';
+const SYNC_QUEUE_KEY = 'farms_sync_queue_v1';
 
 document.addEventListener('DOMContentLoaded', () => {
   registerServiceWorker();
@@ -153,10 +153,10 @@ function initSectorPreviews() {
 function initReviews() {
   const reviews = [
     {
-      platform: 'farmSense',
+      platform: 'farmS',
       author: 'Ibrahim Musa',
       role: 'Commercial Maize Grower · Kano',
-      quote: 'Walking our 14.8 ha boundary on the farmSense app took ten minutes. The rain alerts and NDVI stress warnings saved our second planting.',
+      quote: 'Walking our 14.8 ha boundary on the farmS app took ten minutes. The rain alerts and NDVI stress warnings saved our second planting.',
     },
     {
       platform: 'Vmines',
@@ -174,7 +174,7 @@ function initReviews() {
       platform: 'Biotx',
       author: 'Dr. Samuel Kofi',
       role: 'Agronomy & Soil Director',
-      quote: 'Pairing Biotx rhizosphere inoculants with farmSense dosing maps reduced our synthetic urea spend by 41% across three seasons.',
+      quote: 'Pairing Biotx rhizosphere inoculants with farmS dosing maps reduced our synthetic urea spend by 41% across three seasons.',
     },
   ];
 
@@ -656,7 +656,7 @@ async function initFarmerHub() {
       });
       if (res.ok) {
         const saved = await res.json();
-        feedback.textContent = `Registered "${farm_name}" (${area_hectares} ha) to farmSense!`;
+        feedback.textContent = `Registered "${farm_name}" (${area_hectares} ha) to farmS!`;
         feedback.classList.add('is-visible');
         form.reset();
         points = [];
@@ -797,7 +797,7 @@ function initHeroTelemetryCanvas() {
     }
 
     const nodes = [
-      { x: width * 0.26, y: height * 0.34, label: 'farmSense' },
+      { x: width * 0.26, y: height * 0.34, label: 'farmS' },
       { x: width * 0.66, y: height * 0.28, label: 'Vmines' },
       { x: width * 0.34, y: height * 0.66, label: 'techx' },
       { x: width * 0.68, y: height * 0.62, label: 'Biotx' },

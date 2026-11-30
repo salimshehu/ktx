@@ -1,4 +1,4 @@
-const CACHE_NAME = 'farmsense-offline-v1';
+const CACHE_NAME = 'farms-offline-v1';
 const APP_SHELL = [
   '/',
   '/index.html',

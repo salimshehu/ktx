@@ -168,16 +168,16 @@ export async function initDatabase() {
   const seedDivisions = [
     {
       slug: 'agriculture',
-      eyebrow: 'farmSense · Precision Agriculture',
-      title: 'farmSense: Walk-Around Farm Mapping, Weather & Crop Health',
+      eyebrow: 'farmS · Precision Agriculture',
+      title: 'farmS: Walk-Around Farm Mapping, Weather & Crop Health',
       description:
-        'Register on web or download the farmSense app (Google Play & App Store / iCloud), walk your perimeter to capture GPS boundaries, and receive crop health and weather advisories on Free or Pro Subscription plans.',
+        'Register on web or download the farmS app (Google Play & App Store / iCloud), walk your perimeter to capture GPS boundaries, and receive crop health and weather advisories on Free or Pro Subscription plans.',
       bullets: [
         'Walk-around GPS polygon mapping via smartphone or web boundary tool',
         'Hyperlocal weather forecasts, rainfall alerts, and irrigation guidance',
         'Daily NDVI crop health monitoring and agronomist support',
       ],
-      sys_name: 'farmSense',
+      sys_name: 'farmS',
       sys_status: 'LIVE FIELD SYNC',
       kpis: [
         { num: '+24.6%', desc: 'Net marketable yield uplift' },
