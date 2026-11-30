@@ -21,6 +21,7 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.jpg': 'image/jpeg',
 };
 
 function parseHostHeader(hostHeader = '') {
@@ -382,6 +383,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/sw.js') {
       await sendStaticFile(res, 'sw.js', 200, secHeaders);
+      return;
+    }
+    if (req.method === 'GET' && /^\/assets\/(farms|vmines|biotx|techx)\.jpg$/.test(url.pathname)) {
+      await sendStaticFile(res, url.pathname.slice(1), 200, secHeaders);
       return;
     }
 
