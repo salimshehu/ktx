@@ -99,7 +99,7 @@ function initSectorToggles() {
   const panel = document.getElementById('active-sector-panel');
   const closeBtn = document.getElementById('close-sector-panel-btn');
   const workspaces = document.querySelectorAll('.sector-workspace');
-  const cards = document.querySelectorAll('.sector-beside-card');
+  const cards = document.querySelectorAll('.sector-phrase-link');
   if (!panel) return;
 
   function openSector(targetId) {
