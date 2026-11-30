@@ -5,37 +5,37 @@
 
 :root {
   /* Surfaces */
-  --bg-primary: #f5f4ef;
-  --bg-secondary: #eceae2;
-  --bg-elevated: #fbfaf7;
+  --bg-primary: #f9f7f2;
+  --bg-secondary: #efece3;
+  --bg-elevated: #ffffff;
   --bg-dark: #121614;
   --bg-dark-elevated: #1a201d;
 
   /* Ink / Typography */
-  --ink-primary: #121614;
+  --ink-primary: #171a18;
   --ink-secondary: #434945;
   --ink-muted: #676e69;
   --ink-inverse: #f5f4ef;
   --ink-inverse-muted: #a6ada8;
 
   /* Brand Accents */
-  --accent-pine: #1f4a38;
-  --accent-pine-hover: #17382a;
-  --accent-ochre: #b56734;
-  --accent-ochre-soft: rgba(181, 103, 52, 0.12);
-  --accent-pine-soft: rgba(31, 74, 56, 0.08);
+  --accent-pine: #1b4332;
+  --accent-pine-hover: #133024;
+  --accent-ochre: #b85d3b;
+  --accent-ochre-soft: rgba(184, 93, 59, 0.12);
+  --accent-pine-soft: rgba(27, 67, 50, 0.08);
 
   /* Hairlines & Elevation */
-  --border-hairline: rgba(18, 22, 20, 0.12);
-  --border-strong: rgba(18, 22, 20, 0.24);
+  --border-hairline: rgba(23, 26, 24, 0.11);
+  --border-strong: rgba(23, 26, 24, 0.22);
   --border-inverse: rgba(245, 244, 239, 0.14);
-  --shadow-subtle: 0 1px 2px rgba(18, 22, 20, 0.04), 0 8px 24px rgba(18, 22, 20, 0.04);
-  --shadow-card: 0 2px 6px rgba(18, 22, 20, 0.04), 0 18px 40px rgba(18, 22, 20, 0.06);
+  --shadow-subtle: 0 2px 6px rgba(23, 26, 24, 0.04), 0 10px 28px rgba(23, 26, 24, 0.04);
+  --shadow-card: 0 4px 12px rgba(23, 26, 24, 0.05), 0 22px 48px rgba(23, 26, 24, 0.07);
 
-  /* Typography */
-  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  /* Human-Selected Editorial Typography */
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Layout & Spacing */
   --container-max: 1280px;
@@ -1264,58 +1264,100 @@ h1, h2, h3, h4 {
 
 .sector-beside-grid {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.85rem;
 }
 
 .sector-beside-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 1.15rem;
   width: 100%;
-  padding: 1.05rem 1.25rem;
+  padding: 1.2rem 1.4rem;
   background-color: #ffffff;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-hairline);
+  border-left: 3px solid var(--accent-pine);
   border-radius: var(--radius-md);
   text-align: left;
   cursor: pointer;
-  transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  box-shadow: var(--shadow-subtle);
+  transition: transform var(--transition-base), border-color var(--transition-fast), box-shadow var(--transition-base), background-color var(--transition-fast);
 }
 
 .sector-beside-card:hover {
-  transform: translateX(4px);
+  transform: translateY(-2px) translateX(3px);
   border-color: var(--accent-pine);
-  box-shadow: var(--shadow-subtle);
+  box-shadow: var(--shadow-card);
 }
 
 .sector-beside-card[aria-expanded="true"] {
   background-color: var(--accent-pine);
   border-color: var(--accent-pine);
   color: #ffffff;
+  box-shadow: var(--shadow-card);
 }
 
 .sector-beside-card__tag {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--accent-ochre);
-  font-weight: 600;
+  font-weight: 500;
   flex-shrink: 0;
+  letter-spacing: 0.06em;
 }
 
 .sector-beside-card[aria-expanded="true"] .sector-beside-card__tag {
-  color: #e9efe9;
+  color: #d8e6df;
+}
+
+.sector-beside-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
 }
 
 .sector-beside-card__title {
   font-family: var(--font-display);
-  font-size: 1.02rem;
-  font-weight: 500;
-  flex: 1;
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.sector-beside-card__meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.sector-beside-card[aria-expanded="true"] .sector-beside-card__meta {
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .sector-beside-card__arrow {
   font-family: var(--font-mono);
-  font-size: 1rem;
+  font-size: 1.05rem;
+  transition: transform var(--transition-fast);
+}
+
+.sector-beside-card:hover .sector-beside-card__arrow {
+  transform: translateX(3px);
+}
+
+.metric-bar-track {
+  width: 100%;
+  height: 8px;
+  background-color: var(--bg-secondary);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 0.5rem;
+}
+
+.metric-bar-fill {
+  height: 100%;
+  background-color: var(--accent-pine);
+  border-radius: 999px;
+  transition: width 300ms var(--ease-out);
 }
 
 .sector-split {

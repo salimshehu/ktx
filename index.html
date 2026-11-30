@@ -8,7 +8,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="index.css" />
 </head>
@@ -59,25 +59,37 @@
         <div class="sector-beside-grid" aria-label="TX Sectors">
           <button type="button" class="sector-beside-card" data-open-sector="farms-workspace" id="card-link-farms">
             <span class="sector-beside-card__tag">01</span>
-            <span class="sector-beside-card__title">farm smart with farmS</span>
+            <span class="sector-beside-card__body">
+              <span class="sector-beside-card__title">farm smart with farmS</span>
+              <span class="sector-beside-card__meta">Walk-around GPS · Crop Suitability · Offline Field Nav</span>
+            </span>
             <span class="sector-beside-card__arrow" aria-hidden="true">&rarr;</span>
           </button>
 
           <button type="button" class="sector-beside-card" data-open-sector="vmines-workspace" id="card-link-vmines">
             <span class="sector-beside-card__tag">02</span>
-            <span class="sector-beside-card__title">Mine smart with Vmines</span>
+            <span class="sector-beside-card__body">
+              <span class="sector-beside-card__title">Mine smart with Vmines</span>
+              <span class="sector-beside-card__meta">Inline XRF Assay · Pit-Wall Radar · Haulage Dispatch</span>
+            </span>
             <span class="sector-beside-card__arrow" aria-hidden="true">&rarr;</span>
           </button>
 
           <button type="button" class="sector-beside-card" data-open-sector="biotx-workspace" id="card-link-biotx">
             <span class="sector-beside-card__tag">03</span>
-            <span class="sector-beside-card__title">See the world of Biotechnology with Biotx</span>
+            <span class="sector-beside-card__body">
+              <span class="sector-beside-card__title">See the world of Biotechnology with Biotx</span>
+              <span class="sector-beside-card__meta">Microfluidic Bio-Foundry · Soil &amp; Tailings Remediation</span>
+            </span>
             <span class="sector-beside-card__arrow" aria-hidden="true">&rarr;</span>
           </button>
 
           <button type="button" class="sector-beside-card" data-open-sector="techx-workspace" id="card-link-techx">
             <span class="sector-beside-card__tag">04</span>
-            <span class="sector-beside-card__title">See the whole world in techx</span>
+            <span class="sector-beside-card__body">
+              <span class="sector-beside-card__title">See the whole world in techx</span>
+              <span class="sector-beside-card__meta">8ms Edge Vision · Air-Gapped Geospatial Transformers</span>
+            </span>
             <span class="sector-beside-card__arrow" aria-hidden="true">&rarr;</span>
           </button>
         </div>
@@ -263,7 +275,7 @@
         <div class="sector-workspace" id="vmines-workspace" hidden>
           <div class="sector-interactive-card" style="background-color: #ffffff;">
             <div class="telemetry-header">
-              <span class="telemetry-title">Vmines · Interactive Site Preview</span>
+              <span class="telemetry-title">Vmines · Interactive Site &amp; Ore-Sorting Simulator</span>
               <span class="telemetry-status">ACTIVE ASSAY</span>
             </div>
             <div class="filter-bar" role="group" aria-label="Vmines Site Mode" style="margin-block: 1rem;">
@@ -271,16 +283,22 @@
               <button type="button" class="tab-btn" aria-selected="false" data-vmines="radar">Slope Radar</button>
               <button type="button" class="tab-btn" aria-selected="false" data-vmines="fleet">Haulage Fleet</button>
             </div>
+            <div class="form-field" style="margin-bottom: 1rem;">
+              <label for="vm-cutoff-slider">Ore Cut-off Grade Threshold: <strong id="vm-cutoff-val">1.8% Cu</strong></label>
+              <input type="range" id="vm-cutoff-slider" class="range-input" min="0.5" max="4.0" step="0.1" value="1.8" />
+            </div>
             <div class="insights-grid">
               <div class="insight-tile">
                 <div class="insight-tile__label">Primary Metric</div>
                 <div class="insight-tile__val" id="vm-m1-val">94.2%</div>
                 <div class="insight-tile__sub" id="vm-m1-sub">Ore-grade classification</div>
+                <div class="metric-bar-track"><div class="metric-bar-fill" id="vm-bar-1" style="width: 94%;"></div></div>
               </div>
               <div class="insight-tile">
-                <div class="insight-tile__label">Operational Gain</div>
-                <div class="insight-tile__val" id="vm-m2-val">-29%</div>
+                <div class="insight-tile__label">Waste Rejected Pre-Mill</div>
+                <div class="insight-tile__val" id="vm-m2-val">31%</div>
                 <div class="insight-tile__sub" id="vm-m2-sub">Milling energy saved</div>
+                <div class="metric-bar-track"><div class="metric-bar-fill" id="vm-bar-2" style="width: 31%; background-color: var(--accent-ochre);"></div></div>
               </div>
             </div>
           </div>
@@ -290,18 +308,23 @@
         <div class="sector-workspace" id="biotx-workspace" hidden>
           <div class="sector-interactive-card" style="background-color: #ffffff;">
             <div class="telemetry-header">
-              <span class="telemetry-title">Biotx · Bio-Foundry Assay</span>
+              <span class="telemetry-title">Biotx · Bio-Foundry &amp; Culture Simulator</span>
               <span class="telemetry-status">CULTURE OPTIMAL</span>
             </div>
             <div class="filter-bar" role="group" aria-label="Biotx Assay Mode" style="margin-block: 1rem;">
               <button type="button" class="tab-btn" aria-selected="true" data-biotx="soil">Soil Microbiome</button>
               <button type="button" class="tab-btn" aria-selected="false" data-biotx="leach">Bio-Leaching</button>
             </div>
+            <div class="form-field" style="margin-bottom: 1rem;">
+              <label for="bx-ph-slider">Bioreactor Target pH: <strong id="bx-ph-val">6.8</strong></label>
+              <input type="range" id="bx-ph-slider" class="range-input" min="2.0" max="8.0" step="0.1" value="6.8" />
+            </div>
             <div class="insights-grid">
               <div class="insight-tile">
-                <div class="insight-tile__label">Throughput</div>
-                <div class="insight-tile__val" id="bx-m1-val">45,000 / wk</div>
-                <div class="insight-tile__sub" id="bx-m1-sub">Microfluidic assays</div>
+                <div class="insight-tile__label">Strain Viability</div>
+                <div class="insight-tile__val" id="bx-m1-val">96%</div>
+                <div class="insight-tile__sub" id="bx-m1-sub">45,000 microfluidic assays / wk</div>
+                <div class="metric-bar-track"><div class="metric-bar-fill" id="bx-bar-1" style="width: 96%;"></div></div>
               </div>
               <div class="insight-tile">
                 <div class="insight-tile__label">Field Impact</div>
@@ -316,13 +339,17 @@
         <div class="sector-workspace" id="techx-workspace" hidden>
           <div class="sector-interactive-card" style="background-color: #ffffff;">
             <div class="telemetry-header">
-              <span class="telemetry-title">techx · Edge Model Explorer</span>
+              <span class="telemetry-title">techx · Edge AI Inference Playground</span>
               <span class="telemetry-status">HUMAN-IN-LOOP</span>
             </div>
             <div class="filter-bar" role="group" aria-label="techx Model Mode" style="margin-block: 1rem;">
               <button type="button" class="tab-btn" aria-selected="true" data-techx="vision">Geospatial ViT</button>
               <button type="button" class="tab-btn" aria-selected="false" data-techx="anomaly">Time-Series</button>
               <button type="button" class="tab-btn" aria-selected="false" data-techx="grading">Grain Grading</button>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+              <span style="font-size: 0.88rem; color: var(--ink-secondary);" id="tx-sample-prompt">Model ready for offline field frame inspection.</span>
+              <button type="button" class="btn btn--primary" id="btn-tx-run" style="padding: 0.55rem 1rem; font-size: 0.85rem;">Run Edge Inference</button>
             </div>
             <div class="insights-grid">
               <div class="insight-tile">
@@ -334,6 +361,7 @@
                 <div class="insight-tile__label">Model Recall</div>
                 <div class="insight-tile__val" id="tx-m2-val">99.1%</div>
                 <div class="insight-tile__sub" id="tx-m2-sub">Verified field precision</div>
+                <div class="metric-bar-track"><div class="metric-bar-fill" id="tx-bar-2" style="width: 99%;"></div></div>
               </div>
             </div>
           </div>

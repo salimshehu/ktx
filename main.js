@@ -131,12 +131,12 @@ function initSectorToggles() {
   closeBtn?.addEventListener('click', closeAll);
 }
 
-/* Interactive Previews for Vmines, techx, and Biotx */
+/* Interactive Previews & Simulators for Vmines, techx, and Biotx */
 function initSectorPreviews() {
   const vminesData = {
-    xrf: { v1: '94.2%', s1: 'Ore-grade classification', v2: '-29%', s2: 'Milling energy saved' },
-    radar: { v1: '0.4 mm', s1: 'Pit-wall radar sensitivity', v2: '24/7', s2: 'Geotechnical monitoring' },
-    fleet: { v1: '-38%', s1: 'Haulage & reagent waste', v2: '99.4%', s2: 'Dispatch uptime' },
+    xrf: { v1: '94.2%', s1: 'Ore-grade classification', b1: 94 },
+    radar: { v1: '0.4 mm', s1: 'Pit-wall radar sensitivity', b1: 98 },
+    fleet: { v1: '99.4%', s1: 'Autonomous dispatch uptime', b1: 99 },
   };
   document.querySelectorAll('[data-vmines]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -145,42 +145,78 @@ function initSectorPreviews() {
       const d = vminesData[btn.dataset.vmines];
       document.getElementById('vm-m1-val').textContent = d.v1;
       document.getElementById('vm-m1-sub').textContent = d.s1;
-      document.getElementById('vm-m2-val').textContent = d.v2;
-      document.getElementById('vm-m2-sub').textContent = d.s2;
+      const bar1 = document.getElementById('vm-bar-1');
+      if (bar1) bar1.style.width = `${d.b1}%`;
     });
   });
 
-  const techxData = {
-    vision: { v1: '8 ms', s1: 'On-device TensorRT', v2: '99.1%', s2: 'Verified field precision' },
-    anomaly: { v1: '0 kbps', s1: 'Air-gapped inference', v2: '4.8 TB', s2: 'Daily telemetry processed' },
-    grading: { v1: '3.4x', s1: 'Faster cooperative payout', v2: '98.7%', s2: 'Moisture & kernel accuracy' },
-  };
-  document.querySelectorAll('[data-techx]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-techx]').forEach((b) => b.setAttribute('aria-selected', 'false'));
-      btn.setAttribute('aria-selected', 'true');
-      const d = techxData[btn.dataset.techx];
-      document.getElementById('tx-m1-val').textContent = d.v1;
-      document.getElementById('tx-m1-sub').textContent = d.s1;
-      document.getElementById('tx-m2-val').textContent = d.v2;
-      document.getElementById('tx-m2-sub').textContent = d.s2;
-    });
+  const cutoffSlider = document.getElementById('vm-cutoff-slider');
+  cutoffSlider?.addEventListener('input', () => {
+    const g = Number(cutoffSlider.value);
+    const rejected = Math.min(65, Math.round(12 + g * 11));
+    document.getElementById('vm-cutoff-val').textContent = `${g.toFixed(1)}% Cu`;
+    document.getElementById('vm-m2-val').textContent = `${rejected}%`;
+    const bar2 = document.getElementById('vm-bar-2');
+    if (bar2) bar2.style.width = `${rejected}%`;
   });
 
-  const biotxData = {
-    soil: { v1: '45,000 / wk', s1: 'Microfluidic assays', v2: '-41% Urea', s2: 'Verified estate trials' },
-    leach: { v1: '88%', s1: 'Heavy-metal detox rate', v2: '4.2x', s2: 'Faster strain optimization' },
-  };
+  const phSlider = document.getElementById('bx-ph-slider');
+  let activeBiotxMode = 'soil';
+  function updateBiotx() {
+    const ph = Number(phSlider?.value || 6.8);
+    document.getElementById('bx-ph-val').textContent = ph.toFixed(1);
+    const optimal = activeBiotxMode === 'soil' ? 6.6 : 2.6;
+    const viability = Math.max(42, Math.round(100 - Math.abs(ph - optimal) * 14));
+    document.getElementById('bx-m1-val').textContent = `${viability}%`;
+    const bar1 = document.getElementById('bx-bar-1');
+    if (bar1) bar1.style.width = `${viability}%`;
+  }
+  phSlider?.addEventListener('input', updateBiotx);
+
   document.querySelectorAll('[data-biotx]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-biotx]').forEach((b) => b.setAttribute('aria-selected', 'false'));
       btn.setAttribute('aria-selected', 'true');
-      const d = biotxData[btn.dataset.biotx];
-      document.getElementById('bx-m1-val').textContent = d.v1;
-      document.getElementById('bx-m1-sub').textContent = d.s1;
-      document.getElementById('bx-m2-val').textContent = d.v2;
-      document.getElementById('bx-m2-sub').textContent = d.s2;
+      activeBiotxMode = btn.dataset.biotx;
+      if (activeBiotxMode === 'soil') {
+        if (phSlider) phSlider.value = '6.8';
+        document.getElementById('bx-m2-val').textContent = '-41% Urea';
+        document.getElementById('bx-m2-sub').textContent = 'Verified estate trials';
+      } else {
+        if (phSlider) phSlider.value = '2.6';
+        document.getElementById('bx-m2-val').textContent = '88% Detox';
+        document.getElementById('bx-m2-sub').textContent = 'Tailings bio-leaching';
+      }
+      updateBiotx();
     });
+  });
+
+  const techxData = {
+    vision: { v1: '8 ms', s1: 'On-device TensorRT', v2: '99.1%', s2: 'Verified field precision', prompt: 'Geospatial ViT: 1.2 cm/px canopy frame ready.' },
+    anomaly: { v1: '0 kbps', s1: 'Air-gapped inference', v2: '99.4%', s2: 'Equipment anomaly recall', prompt: 'Time-Series: Mill vibration stream buffered locally.' },
+    grading: { v1: '11 ms', s1: 'Offline kernel grading', v2: '98.7%', s2: 'Moisture & grade accuracy', prompt: 'Grain Grading: Cooperative sample tray ready.' },
+  };
+  let activeTechx = 'vision';
+  document.querySelectorAll('[data-techx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-techx]').forEach((b) => b.setAttribute('aria-selected', 'false'));
+      btn.setAttribute('aria-selected', 'true');
+      activeTechx = btn.dataset.techx;
+      const d = techxData[activeTechx];
+      document.getElementById('tx-m1-val').textContent = d.v1;
+      document.getElementById('tx-m1-sub').textContent = d.s1;
+      document.getElementById('tx-m2-val').textContent = d.v2;
+      document.getElementById('tx-m2-sub').textContent = d.s2;
+      document.getElementById('tx-sample-prompt').textContent = d.prompt;
+    });
+  });
+
+  document.getElementById('btn-tx-run')?.addEventListener('click', () => {
+    const latency = (6.2 + Math.random() * 3.4).toFixed(1);
+    const conf = (97.5 + Math.random() * 2.1).toFixed(1);
+    document.getElementById('tx-m1-val').textContent = `${latency} ms`;
+    document.getElementById('tx-m2-val').textContent = `${conf}%`;
+    document.getElementById('tx-sample-prompt').textContent = `Inference complete (${activeTechx}) — ${conf}% confidence in ${latency} ms (offline).`;
   });
 }
 
