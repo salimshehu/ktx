@@ -73,38 +73,50 @@
           </p>
         </div>
 
-        <div class="sector-image-grid" aria-label="TX Sectors">
-          <a href="#active-sector-panel" class="sector-image-tile" data-open-sector="farms-workspace" id="card-link-farms">
-            <img src="/assets/farms.jpg" alt="farmS precision agriculture drone over terraced fields" loading="eager" />
-            <div class="sector-image-tile__caption">
-              <span>Harvest More. Waste Less.</span>
-              <strong>Farm Smart with <em>farmS</em></strong>
-            </div>
-          </a>
+        <div class="sector-slideshow" id="sector-slideshow" aria-label="TX Sectors Slideshow">
+          <div class="slideshow-track">
+            <a href="#active-sector-panel" class="sector-slide is-active" data-open-sector="farms-workspace" data-slide="0" id="card-link-farms">
+              <img src="/assets/farms.jpg" alt="farmS precision agriculture drone over terraced fields" loading="eager" />
+              <div class="sector-image-tile__caption">
+                <span>Harvest More. Waste Less.</span>
+                <strong>Farm Smart with <em>farmS</em></strong>
+              </div>
+            </a>
 
-          <a href="#active-sector-panel" class="sector-image-tile" data-open-sector="vmines-workspace" id="card-link-vmines">
-            <img src="/assets/vmines.jpg" alt="Vmines modern mining operations and geological survey" loading="eager" />
-            <div class="sector-image-tile__caption">
-              <span>Extract Pure Value.</span>
-              <strong>Mine Smart with <em>Vmines</em></strong>
-            </div>
-          </a>
+            <a href="#active-sector-panel" class="sector-slide" data-open-sector="vmines-workspace" data-slide="1" id="card-link-vmines">
+              <img src="/assets/vmines.jpg" alt="Vmines modern mining operations and geological survey" loading="eager" />
+              <div class="sector-image-tile__caption">
+                <span>Extract Pure Value.</span>
+                <strong>Mine Smart with <em>Vmines</em></strong>
+              </div>
+            </a>
 
-          <a href="#active-sector-panel" class="sector-image-tile" data-open-sector="biotx-workspace" id="card-link-biotx">
-            <img src="/assets/biotx.jpg" alt="Biotx clean-room biotechnology laboratory and bioreactors" loading="eager" />
-            <div class="sector-image-tile__caption">
-              <span>Breakthrough Life Science.</span>
-              <strong>Discover <em>Biotx</em></strong>
-            </div>
-          </a>
+            <a href="#active-sector-panel" class="sector-slide" data-open-sector="biotx-workspace" data-slide="2" id="card-link-biotx">
+              <img src="/assets/biotx.jpg" alt="Biotx clean-room biotechnology laboratory and bioreactors" loading="eager" />
+              <div class="sector-image-tile__caption">
+                <span>Breakthrough Life Science.</span>
+                <strong>Discover <em>Biotx</em></strong>
+              </div>
+            </a>
 
-          <a href="#active-sector-panel" class="sector-image-tile" data-open-sector="techx-workspace" id="card-link-techx">
-            <img src="/assets/techx.jpg" alt="techx edge AI computing hardware in engineering studio" loading="eager" />
-            <div class="sector-image-tile__caption">
-              <span>Instant Intelligence Anywhere.</span>
-              <strong>See the World in <em>techx</em></strong>
-            </div>
-          </a>
+            <a href="#active-sector-panel" class="sector-slide" data-open-sector="techx-workspace" data-slide="3" id="card-link-techx">
+              <img src="/assets/techx.jpg" alt="techx edge AI computing hardware in engineering studio" loading="eager" />
+              <div class="sector-image-tile__caption">
+                <span>Instant Intelligence Anywhere.</span>
+                <strong>See the World in <em>techx</em></strong>
+              </div>
+            </a>
+          </div>
+
+          <button type="button" class="slideshow-nav slideshow-nav--prev" id="slide-prev-btn" aria-label="Previous sector slide">&lsaquo;</button>
+          <button type="button" class="slideshow-nav slideshow-nav--next" id="slide-next-btn" aria-label="Next sector slide">&rsaquo;</button>
+
+          <div class="slideshow-dots" role="tablist" aria-label="Select sector slide">
+            <button type="button" class="slideshow-dot is-active" data-slide-to="0" aria-label="farmS slide"></button>
+            <button type="button" class="slideshow-dot" data-slide-to="1" aria-label="Vmines slide"></button>
+            <button type="button" class="slideshow-dot" data-slide-to="2" aria-label="Biotx slide"></button>
+            <button type="button" class="slideshow-dot" data-slide-to="3" aria-label="techx slide"></button>
+          </div>
         </div>
       </div>
     </section>

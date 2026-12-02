@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
   registerServiceWorker();
   initHeaderScroll();
   initMobileNav();
+  initSectorSlideshow();
   const sectorApi = initSectorToggles();
   initUserRegistration(sectorApi);
   initFarmerHub();
@@ -96,11 +97,65 @@ function initMobileNav() {
   });
 }
 
+function initSectorSlideshow() {
+  const container = document.getElementById('sector-slideshow');
+  const slides = Array.from(document.querySelectorAll('.sector-slide'));
+  const dots = Array.from(document.querySelectorAll('.slideshow-dot'));
+  const prevBtn = document.getElementById('slide-prev-btn');
+  const nextBtn = document.getElementById('slide-next-btn');
+  if (!container || !slides.length) return;
+
+  let index = 0;
+  let timer = null;
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function goTo(i) {
+    index = (i + slides.length) % slides.length;
+    slides.forEach((s, idx) => s.classList.toggle('is-active', idx === index));
+    dots.forEach((d, idx) => d.classList.toggle('is-active', idx === index));
+  }
+
+  function startAuto() {
+    if (prefersReduced) return;
+    stopAuto();
+    timer = setInterval(() => goTo(index + 1), 4500);
+  }
+
+  function stopAuto() {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+
+  prevBtn?.addEventListener('click', () => {
+    goTo(index - 1);
+    startAuto();
+  });
+
+  nextBtn?.addEventListener('click', () => {
+    goTo(index + 1);
+    startAuto();
+  });
+
+  dots.forEach((dot) => {
+    dot.addEventListener('click', () => {
+      goTo(Number(dot.dataset.slideTo));
+      startAuto();
+    });
+  });
+
+  container.addEventListener('mouseenter', stopAuto);
+  container.addEventListener('mouseleave', startAuto);
+
+  startAuto();
+}
+
 function initSectorToggles() {
   const panel = document.getElementById('active-sector-panel');
   const closeBtn = document.getElementById('close-sector-panel-btn');
   const workspaces = document.querySelectorAll('.sector-workspace');
-  const cards = document.querySelectorAll('.sector-image-tile');
+  const cards = document.querySelectorAll('.sector-slide');
   if (!panel) return;
 
   function openSector(targetId) {
