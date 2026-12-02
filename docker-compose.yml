@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tx_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tx_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-tx_limited}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tx_user} -d ${POSTGRES_DB:-tx_limited}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-localhost}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tx_user}:${POSTGRES_PASSWORD:-tx_pass}@db:5432/${POSTGRES_DB:-tx_limited}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-this-admin-password}
+      SESSION_SECRET: ${SESSION_SECRET:-change-this-long-random-session-secret}
+
+volumes:
+  pg_data:

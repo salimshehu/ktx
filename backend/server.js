@@ -1,6 +1,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, existsSync } from 'node:fs';
+import { readFile as readFileAsync } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool, initDatabase } from './db.js';
@@ -9,12 +10,36 @@ import { recommendCropForPolygon, recommendCropForFarm } from './cropAdvisor.js'
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
 
+// Load .env if present (zero-dependency)
+const envPath = join(ROOT_DIR, '.env');
+if (existsSync(envPath)) {
+  const { readFileSync } = await import('node:fs');
+  for (const line of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq > 0) {
+      const k = trimmed.slice(0, eq).trim();
+      const v = trimmed.slice(eq + 1).trim();
+      if (!(k in process.env)) process.env[k] = v;
+    }
+  }
+}
+
+const NODE_ENV = process.env.NODE_ENV || 'development';
 const PORT = Number(process.env.PORT || 8080);
 const PUBLIC_DOMAIN = (process.env.PUBLIC_DOMAIN || 'localhost').toLowerCase();
 const ADMIN_DOMAIN = (process.env.ADMIN_DOMAIN || 'admin.localhost').toLowerCase();
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'admin';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'tx_admin_pass';
 const SESSION_SECRET = process.env.SESSION_SECRET || 'tx-dev-session-secret-change-me';
+
+if (NODE_ENV === 'production') {
+  if (SESSION_SECRET === 'tx-dev-session-secret-change-me' || ADMIN_PASSWORD === 'tx_admin_pass') {
+    console.error('FATAL: Set strong SESSION_SECRET and ADMIN_PASSWORD in production.');
+    process.exit(1);
+  }
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -24,8 +49,13 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
 };
 
-function parseHostHeader(hostHeader = '') {
-  return hostHeader.split(':')[0].trim().toLowerCase();
+function parseHostHeader(req) {
+  const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+  return rawHost.split(',')[0].split(':')[0].trim().toLowerCase();
+}
+
+function isHttpsRequest(req) {
+  return NODE_ENV === 'production' || req.headers['x-forwarded-proto'] === 'https';
 }
 
 function classifyHost(hostname) {
@@ -97,17 +127,22 @@ function verifySessionToken(token) {
 }
 
 function buildSecurityHeaders(hostType, req) {
-  const headers = {};
+  const headers = {
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  };
   const origin = req.headers.origin;
 
   if (hostType === 'admin') {
     headers['X-Robots-Tag'] = 'noindex, nofollow';
+    headers['X-Frame-Options'] = 'DENY';
     if (origin && isOriginAllowed(origin, ADMIN_DOMAIN)) {
       headers['Access-Control-Allow-Origin'] = origin;
       headers['Access-Control-Allow-Credentials'] = 'true';
       headers['Vary'] = 'Origin';
     }
   } else if (hostType === 'public') {
+    headers['X-Frame-Options'] = 'SAMEORIGIN';
     if (origin && (isOriginAllowed(origin, PUBLIC_DOMAIN) || isOriginAllowed(origin, '127.0.0.1'))) {
       headers['Access-Control-Allow-Origin'] = origin;
       headers['Vary'] = 'Origin';
@@ -130,7 +165,7 @@ function sendJson(res, statusCode, payload, extraHeaders = {}) {
 async function sendStaticFile(res, relativePath, statusCode = 200, extraHeaders = {}) {
   const fullPath = join(ROOT_DIR, relativePath);
   const ext = '.' + relativePath.split('.').pop();
-  const content = await readFile(fullPath);
+  const content = await readFileAsync(fullPath);
   res.writeHead(statusCode, {
     'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
     ...extraHeaders,
@@ -157,7 +192,7 @@ function readJsonBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const hostname = parseHostHeader(req.headers.host || '');
+  const hostname = parseHostHeader(req);
   const hostType = classifyHost(hostname);
   const url = new URL(req.url || '/', `http://${req.headers.host || PUBLIC_DOMAIN}`);
   const secHeaders = buildSecurityHeaders(hostType, req);
