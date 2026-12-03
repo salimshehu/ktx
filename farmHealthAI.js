@@ -3,10 +3,74 @@
    Shared ES module for Node.js backend and offline browser execution.
    ========================================================================== */
 
-import { getPolygonCentroid } from './cropAdvisor.js';
+import { getPolygonCentroid, CROP_PROFILES } from './cropAdvisor.js';
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
+}
+
+const EXTRA_YIELD_BASELINES = {
+  Millet: 2.4,
+  Cowpea: 1.9,
+  Groundnut: 2.2,
+  Tomato: 22.0,
+};
+
+export function estimateFieldYieldFromIndices(
+  spectralIndices = {},
+  currentCrop = 'Maize',
+  areaHectares = 1,
+  projectedNdvi14d = null
+) {
+  const ndvi = Number(spectralIndices.ndvi ?? 0.72);
+  const ndre = Number(spectralIndices.ndre ?? 0.5);
+  const ndwi = Number(spectralIndices.ndwi ?? 0.25);
+  const trendSlope = Number(spectralIndices.trend_slope ?? 0);
+  const area = Math.max(0.1, Number(areaHectares) || 1);
+
+  const baseline =
+    CROP_PROFILES[currentCrop]?.typicalYield ?? EXTRA_YIELD_BASELINES[currentCrop] ?? 4.0;
+
+  // Normalize each crop health index into a physiological yield factor (0.25 - 1.08)
+  const effectiveNdvi = projectedNdvi14d != null ? ndvi * 0.65 + Number(projectedNdvi14d) * 0.35 : ndvi;
+  const ndvi_factor = Number(clamp((effectiveNdvi - 0.22) / 0.6, 0.25, 1.08).toFixed(3));
+  const ndre_factor = Number(clamp((ndre - 0.15) / 0.45, 0.25, 1.06).toFixed(3));
+  const ndwi_factor = Number(clamp((ndwi + 0.04) / 0.38, 0.3, 1.05).toFixed(3));
+
+  // Weighted physiological yield index (canopy biomass 48%, chlorophyll 32%, water balance 20%)
+  const trendBonus = clamp(trendSlope * 0.4, -0.08, 0.08);
+  const compositeFactor = clamp(ndvi_factor * 0.48 + ndre_factor * 0.32 + ndwi_factor * 0.2 + trendBonus, 0.22, 1.08);
+
+  const estimated_yield_tons_per_ha = Number((baseline * compositeFactor).toFixed(2));
+  const estimated_total_tons = Number((estimated_yield_tons_per_ha * area).toFixed(2));
+  const yield_efficiency_pct = Math.round((estimated_yield_tons_per_ha / baseline) * 100);
+
+  let yield_grade = 'High Yield Outlook';
+  if (yield_efficiency_pct < 65) yield_grade = 'Below-Potential / At-Risk Yield';
+  else if (yield_efficiency_pct < 85) yield_grade = 'Moderate Yield Outlook';
+
+  const factors = [
+    { key: 'NDVI (Canopy Density)', val: ndvi_factor },
+    { key: 'NDRE (Chlorophyll / Nitrogen)', val: ndre_factor },
+    { key: 'NDWI (Water Balance)', val: ndwi_factor },
+  ].sort((a, b) => a.val - b.val);
+  const limiting_index = factors[0].val < 0.85 ? factors[0].key : 'None (Balanced Indices)';
+
+  return {
+    crop_type: currentCrop,
+    area_hectares: Number(area.toFixed(2)),
+    baseline_potential_tons_per_ha: baseline,
+    estimated_yield_tons_per_ha,
+    estimated_total_tons,
+    yield_efficiency_pct,
+    yield_grade,
+    limiting_index,
+    index_contributions: {
+      ndvi_factor,
+      ndre_factor,
+      ndwi_factor,
+    },
+  };
 }
 
 export function analyzeSatelliteTimeSeries(records = [], centroid = { lat: 0, lng: 0 }) {
@@ -125,6 +189,19 @@ export function predictAndInterpretFarmHealth(
   else if (predicted_health_score < 68) predicted_status = 'Water / Heat Stress Risk';
   else if (predicted_health_score < 82) predicted_status = 'Mild Stress Watch';
 
+  const spectral_indices = {
+    ndvi: sat.avg_ndvi,
+    ndre: sat.avg_ndre,
+    ndwi: sat.avg_ndwi,
+    trend_slope: sat.ndvi_trend_slope,
+  };
+  const yield_detection = estimateFieldYieldFromIndices(
+    spectral_indices,
+    currentCrop,
+    options.area_hectares ?? 1,
+    projected_ndvi_14d
+  );
+
   const prevNames = sat.previously_cultivated.map((p) => `${p.crop} (${p.season}, NDVI ${p.ndvi})`).join('; ');
   const trendWord =
     sat.ndvi_trend_slope > 0.02
@@ -136,7 +213,7 @@ export function predictAndInterpretFarmHealth(
   const human_interpretation = [
     `Satellite time-series (${sat.pass_count} historical passes) shows ${trendWord} canopy vigor around (${centroid.lat.toFixed(3)}°, ${centroid.lng.toFixed(3)}°) with mean NDVI ${sat.avg_ndvi} and chlorophyll NDRE ${sat.avg_ndre}.`,
     prevNames ? `Previously cultivated crops on this demarcated zone: ${prevNames}.` : '',
-    `Combining this with ${tempC}°C temperature, ${rainProb}% rain probability, and ${soilMoisture}% soil moisture projects 14-day NDVI at ${projected_ndvi_14d} for ${currentCrop}.`,
+    `Combining this with ${tempC}°C temperature, ${rainProb}% rain probability, and ${soilMoisture}% soil moisture projects 14-day NDVI at ${projected_ndvi_14d} and detects an estimated ${currentCrop} yield of ${yield_detection.estimated_yield_tons_per_ha} t/ha (${yield_detection.yield_efficiency_pct}% of potential · ${yield_detection.yield_grade}).`,
   ]
     .filter(Boolean)
     .join(' ');
@@ -161,12 +238,8 @@ export function predictAndInterpretFarmHealth(
     predicted_health_score,
     predicted_status,
     projected_ndvi_14d,
-    spectral_indices: {
-      ndvi: sat.avg_ndvi,
-      ndre: sat.avg_ndre,
-      ndwi: sat.avg_ndwi,
-      trend_slope: sat.ndvi_trend_slope,
-    },
+    spectral_indices,
+    yield_detection,
     risk_probabilities: {
       drought_stress_pct,
       nutrient_stress_pct,

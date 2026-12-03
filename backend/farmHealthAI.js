@@ -1,10 +1,15 @@
-import { analyzeSatelliteTimeSeries, predictAndInterpretFarmHealth, generateAIRecommendations } from '../farmHealthAI.js';
+import {
+  analyzeSatelliteTimeSeries,
+  predictAndInterpretFarmHealth,
+  generateAIRecommendations,
+  estimateFieldYieldFromIndices,
+} from '../farmHealthAI.js';
 
-export { analyzeSatelliteTimeSeries, predictAndInterpretFarmHealth, generateAIRecommendations };
+export { analyzeSatelliteTimeSeries, predictAndInterpretFarmHealth, generateAIRecommendations, estimateFieldYieldFromIndices };
 
-export async function predictHealthForPolygon(pool, coordinates, weather = {}, currentCrop = 'Maize') {
+export async function predictHealthForPolygon(pool, coordinates, weather = {}, currentCrop = 'Maize', options = {}) {
   const { rows: satRecords } = await pool.query('SELECT * FROM satellite_imagery_history ORDER BY captured_at ASC');
-  return predictAndInterpretFarmHealth(satRecords, weather, coordinates, currentCrop);
+  return predictAndInterpretFarmHealth(satRecords, weather, coordinates, currentCrop, options);
 }
 
 export async function predictHealthForFarm(pool, farmId, weatherOverride = null) {
@@ -30,6 +35,7 @@ export async function predictHealthForFarm(pool, farmId, weatherOverride = null)
   ]);
   const prediction = predictAndInterpretFarmHealth(satRecords, weather, farm.coordinates, farm.crop_type, {
     observations: obsRows,
+    area_hectares: Number(farm.area_hectares) || 1,
   });
 
   return {

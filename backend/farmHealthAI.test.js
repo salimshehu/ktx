@@ -8,6 +8,7 @@ import {
   predictHealthForFarm,
   recommendFromAIForPolygon,
   recommendFromAIForFarm,
+  estimateFieldYieldFromIndices,
 } from './farmHealthAI.js';
 
 const SAMPLE_SATELLITE_RECORDS = [
@@ -332,4 +333,36 @@ test('AI recommendation engine corrects waterlogging and water stress using glob
   assert.ok(wsPlan.economic_correction_methods.some((m) => /mulch|Zai|dusk/i.test(m)));
   assert.ok(wsPlan.global_best_practices.some((g) => /Regulated Deficit|alternate-furrow/i.test(g)));
   assert.ok(waterStressed.ai_recommendations.attention_zones.some((z) => z.issue_type === 'moisture'));
+});
+
+test('estimateFieldYieldFromIndices detects yield per ha, total tonnage, and limiting index from crop health indices', () => {
+  const highYield = estimateFieldYieldFromIndices(
+    { ndvi: 0.82, ndre: 0.59, ndwi: 0.34, trend_slope: 0.04 },
+    'Maize',
+    2.5,
+    0.84
+  );
+  const lowYield = estimateFieldYieldFromIndices(
+    { ndvi: 0.44, ndre: 0.25, ndwi: 0.12, trend_slope: -0.05 },
+    'Maize',
+    2.5,
+    0.42
+  );
+
+  assert.ok(highYield.estimated_yield_tons_per_ha > lowYield.estimated_yield_tons_per_ha);
+  assert.equal(highYield.estimated_total_tons, Number((highYield.estimated_yield_tons_per_ha * 2.5).toFixed(2)));
+  assert.equal(highYield.yield_grade, 'High Yield Outlook');
+  assert.equal(lowYield.yield_grade, 'Below-Potential / At-Risk Yield');
+  assert.ok(lowYield.limiting_index.includes('NDRE') || lowYield.limiting_index.includes('NDVI'));
+
+  const pred = predictAndInterpretFarmHealth(
+    SAMPLE_SATELLITE_RECORDS,
+    { temperature_c: 27, humidity_pct: 60, rain_probability_pct: 50, soil_moisture_pct: 45 },
+    KANO_POLYGON,
+    'Maize',
+    { area_hectares: 3.0 }
+  );
+  assert.ok(pred.yield_detection);
+  assert.equal(pred.yield_detection.area_hectares, 3);
+  assert.ok(pred.human_interpretation.includes('t/ha'));
 });

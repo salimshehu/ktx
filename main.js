@@ -5,7 +5,7 @@
 import { recommendBestCrop } from '/cropAdvisor.js';
 import { getNavigationGuidance } from '/fieldNavigator.js';
 import { detectNigerianLanguage, UI_TRANSLATIONS } from '/hausaLocalization.js';
-import { predictAndInterpretFarmHealth, generateAIRecommendations } from '/farmHealthAI.js';
+import { predictAndInterpretFarmHealth, generateAIRecommendations, estimateFieldYieldFromIndices } from '/farmHealthAI.js';
 
 const API_BASE = '/api';
 const CACHE_KEY = 'farms_offline_cache_v1';
@@ -887,6 +887,8 @@ async function initFarmerHub() {
     const prevCropsEl = document.getElementById('ai-prev-crops');
     const ndvi14dEl = document.getElementById('ai-ndvi-14d');
     const spectralEl = document.getElementById('ai-spectral-summary');
+    const yieldValEl = document.getElementById('ai-yield-val');
+    const yieldSubEl = document.getElementById('ai-yield-sub');
     const riskEl = document.getElementById('ai-risk-breakdown');
     const interpEl = document.getElementById('ai-interpretation');
     const prescEl = document.getElementById('ai-prescriptions');
@@ -910,6 +912,18 @@ async function initFarmerHub() {
     ndvi14dEl.textContent = `NDVI ${ai.projected_ndvi_14d}`;
     if (ai.spectral_indices) {
       spectralEl.textContent = `NDVI ${ai.spectral_indices.ndvi} · NDRE ${ai.spectral_indices.ndre} · NDWI ${ai.spectral_indices.ndwi}`;
+    }
+    const yd =
+      ai.yield_detection ||
+      estimateFieldYieldFromIndices(
+        ai.spectral_indices || {},
+        activeFarm?.crop_type || 'Maize',
+        activeFarm?.area_hectares || 1,
+        ai.projected_ndvi_14d
+      );
+    if (yieldValEl && yieldSubEl && yd) {
+      yieldValEl.textContent = `${yd.estimated_yield_tons_per_ha} t/ha · ${yd.estimated_total_tons} t`;
+      yieldSubEl.textContent = `${yd.yield_efficiency_pct}% of ${yd.baseline_potential_tons_per_ha} t/ha · ${yd.yield_grade} · Limit: ${yd.limiting_index}`;
     }
     if (ai.risk_probabilities) {
       riskEl.textContent = `Drought ${ai.risk_probabilities.drought_stress_pct}% · Nutrient ${ai.risk_probabilities.nutrient_stress_pct}% · Pest ${ai.risk_probabilities.pest_disease_pct}%`;
@@ -1137,6 +1151,7 @@ async function initFarmerHub() {
         (activeFarm
           ? predictAndInterpretFarmHealth(cachedSatelliteHistory, d.weather, activeFarm.coordinates || [], activeFarm.crop_type, {
               observations: activeObservations,
+              area_hectares: activeFarm.area_hectares,
             })
           : null);
       if (ai) renderAiHealthPrediction(ai, d.weather);
