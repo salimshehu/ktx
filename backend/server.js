@@ -4,7 +4,13 @@ import { readFile, existsSync } from 'node:fs';
 import { readFile as readFileAsync } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pool, initDatabase } from './db.js';
+import {
+  pool,
+  initDatabase,
+  ALL_ADMIN_PRIVILEGES,
+  hashAdminPassword,
+  verifyAdminPassword,
+} from './db.js';
 import { recommendCropForPolygon, recommendCropForFarm } from './cropAdvisor.js';
 import {
   predictHealthForPolygon,
@@ -262,15 +268,34 @@ const server = http.createServer(async (req, res) => {
         const username = String(body.username || '').trim();
         const password = String(body.password || '');
 
-        if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
+        const { rows: acctRows } = await pool.query(
+          'SELECT * FROM admin_accounts WHERE username = $1 AND is_active = true',
+          [username]
+        );
+        const acct = acctRows[0];
+        const valid = acct ? verifyAdminPassword(password, acct.password_hash) : false;
+
+        if (!valid) {
           sendJson(res, 401, { error: 'Invalid admin credentials' }, secHeaders);
           return;
         }
 
-        const token = signSessionToken(username);
+        const token = signSessionToken(acct.username);
         // Host-only cookie: NO Domain= attribute, HttpOnly, SameSite=Strict
         const cookie = `tx_admin_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/`;
-        sendJson(res, 200, { authenticated: true, user: username }, { ...secHeaders, 'Set-Cookie': cookie });
+        sendJson(
+          res,
+          200,
+          {
+            authenticated: true,
+            user: acct.username,
+            full_name: acct.full_name,
+            role: acct.role,
+            assigned_function: acct.assigned_function,
+            privileges: acct.privileges || [],
+          },
+          { ...secHeaders, 'Set-Cookie': cookie }
+        );
         return;
       }
 
@@ -282,13 +307,41 @@ const server = http.createServer(async (req, res) => {
 
       const cookies = parseCookies(req.headers.cookie || '');
       const session = verifySessionToken(cookies.tx_admin_session);
+      let adminAccount = null;
+      if (session) {
+        const { rows: acctRows } = await pool.query(
+          'SELECT id, username, full_name, role, assigned_function, privileges, is_active FROM admin_accounts WHERE username = $1 AND is_active = true',
+          [session.user]
+        );
+        adminAccount = acctRows[0] || null;
+      }
+
+      function hasPrivilege(priv) {
+        if (!adminAccount) return false;
+        if (adminAccount.role === 'super_admin') return true;
+        const privs = Array.isArray(adminAccount.privileges) ? adminAccount.privileges : [];
+        return privs.includes('*') || privs.includes(priv);
+      }
 
       if (req.method === 'GET' && url.pathname === '/api/admin/session') {
-        if (!session) {
+        if (!adminAccount) {
           sendJson(res, 401, { authenticated: false }, secHeaders);
           return;
         }
-        sendJson(res, 200, { authenticated: true, user: session.user }, secHeaders);
+        sendJson(
+          res,
+          200,
+          {
+            authenticated: true,
+            user: adminAccount.username,
+            full_name: adminAccount.full_name,
+            role: adminAccount.role,
+            assigned_function: adminAccount.assigned_function,
+            privileges: adminAccount.privileges || [],
+            available_privileges: ALL_ADMIN_PRIVILEGES,
+          },
+          secHeaders
+        );
         return;
       }
 
@@ -300,8 +353,119 @@ const server = http.createServer(async (req, res) => {
 
       // Require authenticated admin session for all protected admin APIs
       if (url.pathname.startsWith('/api/admin/')) {
-        if (!session) {
+        if (!adminAccount) {
           sendJson(res, 401, { error: 'Admin authentication required' }, secHeaders);
+          return;
+        }
+
+        // Super Admin: Manage Assigned Admins & Privileges
+        if (req.method === 'GET' && url.pathname === '/api/admin/admins') {
+          if (!hasPrivilege('manage_admins')) {
+            sendJson(res, 403, { error: 'Super Admin privilege (manage_admins) required.' }, secHeaders);
+            return;
+          }
+          const { rows } = await pool.query(
+            `SELECT id, username, full_name, role, assigned_function, privileges, is_active, created_by, created_at
+             FROM admin_accounts
+             ORDER BY CASE WHEN role = 'super_admin' THEN 0 ELSE 1 END, id ASC`
+          );
+          sendJson(res, 200, { admins: rows, available_privileges: ALL_ADMIN_PRIVILEGES }, secHeaders);
+          return;
+        }
+
+        if (req.method === 'POST' && url.pathname === '/api/admin/admins') {
+          if (!hasPrivilege('manage_admins')) {
+            sendJson(res, 403, { error: 'Super Admin privilege (manage_admins) required.' }, secHeaders);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const username = String(body.username || '').trim().toLowerCase();
+          const fullName = String(body.full_name || '').trim();
+          const password = String(body.password || '');
+          const assignedFunction = String(body.assigned_function || '').trim() || 'Operations Admin';
+          const role = body.role === 'super_admin' && adminAccount.role === 'super_admin' ? 'super_admin' : 'admin';
+          const rawPrivs = Array.isArray(body.privileges) ? body.privileges : [];
+          const privileges =
+            role === 'super_admin'
+              ? ['*', ...ALL_ADMIN_PRIVILEGES]
+              : rawPrivs.filter((p) => ALL_ADMIN_PRIVILEGES.includes(p));
+
+          if (!username || !fullName || password.length < 6) {
+            sendJson(res, 400, { error: 'Username, full name, and password (min 6 chars) are required.' }, secHeaders);
+            return;
+          }
+
+          try {
+            const { rows } = await pool.query(
+              `INSERT INTO admin_accounts (username, full_name, password_hash, role, assigned_function, privileges, is_active, created_by)
+               VALUES ($1, $2, $3, $4, $5, $6::jsonb, true, $7)
+               RETURNING id, username, full_name, role, assigned_function, privileges, is_active, created_by, created_at`,
+              [username, fullName, hashAdminPassword(password), role, assignedFunction, JSON.stringify(privileges), adminAccount.username]
+            );
+            sendJson(res, 201, { admin: rows[0] }, secHeaders);
+          } catch (e) {
+            if (e.code === '23505') {
+              sendJson(res, 409, { error: `Admin username "${username}" already exists.` }, secHeaders);
+              return;
+            }
+            throw e;
+          }
+          return;
+        }
+
+        if (req.method === 'PATCH' && /^\/api\/admin\/admins\/\d+$/.test(url.pathname)) {
+          if (!hasPrivilege('manage_admins')) {
+            sendJson(res, 403, { error: 'Super Admin privilege (manage_admins) required.' }, secHeaders);
+            return;
+          }
+          const targetId = Number(url.pathname.split('/').pop());
+          const { rows: existingRows } = await pool.query('SELECT * FROM admin_accounts WHERE id = $1', [targetId]);
+          if (!existingRows.length) {
+            sendJson(res, 404, { error: 'Admin account not found.' }, secHeaders);
+            return;
+          }
+          const target = existingRows[0];
+          const body = await readJsonBody(req);
+          const assignedFunction = body.assigned_function !== undefined ? String(body.assigned_function).trim() : target.assigned_function;
+          const isActive = body.is_active !== undefined ? Boolean(body.is_active) : target.is_active;
+          const privileges = Array.isArray(body.privileges)
+            ? (target.role === 'super_admin' ? ['*', ...ALL_ADMIN_PRIVILEGES] : body.privileges.filter((p) => ALL_ADMIN_PRIVILEGES.includes(p)))
+            : target.privileges;
+          const passwordHash = body.password && String(body.password).length >= 6 ? hashAdminPassword(body.password) : target.password_hash;
+
+          if (target.role === 'super_admin' && !isActive) {
+            sendJson(res, 400, { error: 'Cannot deactivate the Super Admin account.' }, secHeaders);
+            return;
+          }
+
+          const { rows } = await pool.query(
+            `UPDATE admin_accounts
+             SET assigned_function = $1, privileges = $2::jsonb, is_active = $3, password_hash = $4
+             WHERE id = $5
+             RETURNING id, username, full_name, role, assigned_function, privileges, is_active, created_by, created_at`,
+            [assignedFunction, JSON.stringify(privileges), isActive, passwordHash, targetId]
+          );
+          sendJson(res, 200, { admin: rows[0] }, secHeaders);
+          return;
+        }
+
+        if (req.method === 'DELETE' && /^\/api\/admin\/admins\/\d+$/.test(url.pathname)) {
+          if (!hasPrivilege('manage_admins')) {
+            sendJson(res, 403, { error: 'Super Admin privilege (manage_admins) required.' }, secHeaders);
+            return;
+          }
+          const targetId = Number(url.pathname.split('/').pop());
+          const { rows: existingRows } = await pool.query('SELECT id, role, username FROM admin_accounts WHERE id = $1', [targetId]);
+          if (!existingRows.length) {
+            sendJson(res, 404, { error: 'Admin account not found.' }, secHeaders);
+            return;
+          }
+          if (existingRows[0].role === 'super_admin' || existingRows[0].username === adminAccount.username) {
+            sendJson(res, 400, { error: 'Cannot delete a Super Admin or your own active account.' }, secHeaders);
+            return;
+          }
+          await pool.query('DELETE FROM admin_accounts WHERE id = $1', [targetId]);
+          sendJson(res, 200, { deleted: targetId }, secHeaders);
           return;
         }
 
@@ -415,6 +579,10 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (req.method === 'DELETE' && url.pathname.startsWith('/api/admin/inquiries/')) {
+          if (!hasPrivilege('manage_inquiries')) {
+            sendJson(res, 403, { error: 'Privilege manage_inquiries required.' }, secHeaders);
+            return;
+          }
           const id = Number(url.pathname.split('/').pop());
           if (!Number.isInteger(id) || id <= 0) {
             sendJson(res, 400, { error: 'Invalid inquiry ID.' }, secHeaders);
@@ -507,6 +675,10 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (req.method === 'GET' && url.pathname === '/api/admin/users') {
+          if (!hasPrivilege('view_overview')) {
+            sendJson(res, 403, { error: 'Privilege view_overview required.' }, secHeaders);
+            return;
+          }
           const { rows } = await pool.query('SELECT * FROM users ORDER BY id DESC LIMIT 100');
           const enrichedUsers = await enrichUsersWithAllData(rows);
           sendJson(res, 200, { users: enrichedUsers }, secHeaders);
@@ -516,18 +688,22 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'GET' && /^\/api\/admin\/sectors\/[a-zA-Z0-9_-]+$/.test(url.pathname)) {
           const rawSector = url.pathname.split('/')[4];
           const sectorMap = {
-            agriculture: { slug: 'agriculture', name: 'farmS' },
-            farms: { slug: 'agriculture', name: 'farmS' },
-            mining: { slug: 'mining', name: 'Vmines' },
-            vmines: { slug: 'mining', name: 'Vmines' },
-            biotech: { slug: 'biotech', name: 'Biotx' },
-            biotx: { slug: 'biotech', name: 'Biotx' },
-            aiml: { slug: 'aiml', name: 'techx' },
-            techx: { slug: 'aiml', name: 'techx' },
+            agriculture: { slug: 'agriculture', name: 'farmS', priv: 'view_farms' },
+            farms: { slug: 'agriculture', name: 'farmS', priv: 'view_farms' },
+            mining: { slug: 'mining', name: 'Vmines', priv: 'view_mining' },
+            vmines: { slug: 'mining', name: 'Vmines', priv: 'view_mining' },
+            biotech: { slug: 'biotech', name: 'Biotx', priv: 'view_biotech' },
+            biotx: { slug: 'biotech', name: 'Biotx', priv: 'view_biotech' },
+            aiml: { slug: 'aiml', name: 'techx', priv: 'view_aiml' },
+            techx: { slug: 'aiml', name: 'techx', priv: 'view_aiml' },
           };
           const target = sectorMap[rawSector.toLowerCase()];
           if (!target) {
             sendJson(res, 404, { error: 'Unknown sector.' }, secHeaders);
+            return;
+          }
+          if (!hasPrivilege(target.priv)) {
+            sendJson(res, 403, { error: `Privilege ${target.priv} required to access ${target.name}.` }, secHeaders);
             return;
           }
 
@@ -637,6 +813,10 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (req.method === 'POST' && url.pathname === '/api/admin/telemetry') {
+          if (!hasPrivilege('push_telemetry')) {
+            sendJson(res, 403, { error: 'Privilege push_telemetry required.' }, secHeaders);
+            return;
+          }
           const body = await readJsonBody(req);
           const nodeId = String(body.node_id || '').trim();
           const division = String(body.division || '').trim();

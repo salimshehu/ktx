@@ -116,7 +116,10 @@
             <span class="eyebrow">Operations &amp; Database Console</span>
             <h2 class="section-title" style="margin-top: 0.4rem;">TX Core Administration</h2>
           </div>
-          <div id="admin-pg-badge" class="badge-tag">Checking PostgreSQL...</div>
+          <div style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center;">
+            <div id="admin-role-badge" class="badge-tag" style="background: rgba(184, 93, 59, 0.12); color: #B85D3B;">Role: —</div>
+            <div id="admin-pg-badge" class="badge-tag">Checking PostgreSQL...</div>
+          </div>
         </div>
 
         <div id="admin-overview-view">
@@ -230,6 +233,79 @@
                 </thead>
                 <tbody id="overview-users-tbody">
                   <tr><td colspan="6">Loading complete user records...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Super Admin Control Panel (Only visible to Super Admin / manage_admins) -->
+          <section class="panel-box" id="super-admin-panel" style="display: none; margin-bottom: 2rem; border-top: 3px solid #B85D3B;" aria-labelledby="super-admin-heading">
+            <div class="panel-box__head">
+              <div>
+                <span class="eyebrow" style="font-size: 0.7rem;">Super Admin Exclusive</span>
+                <h2 style="font-size: 1.25rem;" id="super-admin-heading">Admin &amp; Privilege Management</h2>
+              </div>
+              <span class="badge-tag" id="stat-admins-badge">1 Admin</span>
+            </div>
+
+            <form id="assign-admin-form" style="display: grid; gap: 0.9rem; padding-bottom: 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-hairline);">
+              <input type="hidden" id="admin-edit-id" value="" />
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
+                <div class="form-field">
+                  <label for="adm-username">Admin Username</label>
+                  <input type="text" id="adm-username" placeholder="e.g. musa_farms" required />
+                </div>
+                <div class="form-field">
+                  <label for="adm-fullname">Full Name</label>
+                  <input type="text" id="adm-fullname" placeholder="e.g. Musa Ibrahim" required />
+                </div>
+                <div class="form-field">
+                  <label for="adm-function">Assigned Function</label>
+                  <input type="text" id="adm-function" placeholder="e.g. farmS Agronomist Admin" required />
+                </div>
+                <div class="form-field">
+                  <label for="adm-password">Password <small id="adm-pwd-hint">(min 6 chars)</small></label>
+                  <input type="password" id="adm-password" placeholder="Strong password" />
+                </div>
+              </div>
+
+              <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+                  <label style="font-size: 0.82rem; font-weight: 600;">Assign Privileges</label>
+                  <button type="button" class="btn-sm" id="adm-select-all-btn">Select All Privileges</button>
+                </div>
+                <div id="adm-priv-checkboxes" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 0.45rem; font-size: 0.82rem;">
+                  <label><input type="checkbox" name="priv" value="view_overview" checked /> View Overview &amp; Users</label>
+                  <label><input type="checkbox" name="priv" value="view_farms" /> Enter farmS (Agriculture)</label>
+                  <label><input type="checkbox" name="priv" value="view_mining" /> Enter Vmines (Mining)</label>
+                  <label><input type="checkbox" name="priv" value="view_biotech" /> Enter Biotx (Biotech)</label>
+                  <label><input type="checkbox" name="priv" value="view_aiml" /> Enter techx (AI/ML)</label>
+                  <label><input type="checkbox" name="priv" value="manage_inquiries" /> Resolve Inquiries</label>
+                  <label><input type="checkbox" name="priv" value="push_telemetry" /> Push Telemetry</label>
+                  <label><input type="checkbox" name="priv" value="manage_admins" /> Manage Admins</label>
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+                <button type="submit" class="btn btn--primary" id="adm-submit-btn">Assign New Admin</button>
+                <button type="button" class="btn btn--secondary" id="adm-cancel-edit-btn" style="display: none;">Cancel Edit</button>
+                <div class="form-feedback" id="assign-admin-feedback" role="status" aria-live="polite" style="margin: 0;"></div>
+              </div>
+            </form>
+
+            <div style="overflow-x: auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID &amp; Username</th>
+                    <th>Name &amp; Assigned Function</th>
+                    <th>Role</th>
+                    <th>Assigned Privileges</th>
+                    <th>Status &amp; Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admins-tbody">
+                  <tr><td colspan="5">Loading admin accounts...</td></tr>
                 </tbody>
               </table>
             </div>

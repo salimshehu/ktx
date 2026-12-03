@@ -1,6 +1,22 @@
 const API_BASE = '/api/admin';
 
 let activeSectorSlug = null;
+let currentAdmin = null;
+let cachedAdmins = [];
+
+const SECTOR_PRIV_MAP = {
+  agriculture: 'view_farms',
+  mining: 'view_mining',
+  biotech: 'view_biotech',
+  aiml: 'view_aiml',
+};
+
+function hasPriv(priv) {
+  if (!currentAdmin) return false;
+  if (currentAdmin.role === 'super_admin') return true;
+  const privs = Array.isArray(currentAdmin.privileges) ? currentAdmin.privileges : [];
+  return privs.includes('*') || privs.includes(priv);
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
   await loadPublicConfig();
@@ -14,6 +30,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   document.getElementById('back-to-sectors-btn')?.addEventListener('click', showSectorHub);
   document.getElementById('sec-telemetry-form')?.addEventListener('submit', handleSectorTelemetrySubmit);
+  document.getElementById('assign-admin-form')?.addEventListener('submit', handleAssignAdminSubmit);
+  document.getElementById('adm-cancel-edit-btn')?.addEventListener('click', resetAdminForm);
+  document.getElementById('adm-select-all-btn')?.addEventListener('click', () => {
+    document.querySelectorAll('#adm-priv-checkboxes input[name="priv"]').forEach((cb) => {
+      cb.checked = true;
+    });
+  });
 
   document.querySelectorAll('[data-enter-sector]').forEach((btn) => {
     btn.addEventListener('click', () => enterSector(btn.dataset.enterSector));
@@ -37,6 +60,8 @@ async function checkSession() {
   try {
     const res = await fetch(`${API_BASE}/session`, { credentials: 'same-origin' });
     if (res.ok) {
+      currentAdmin = await res.json();
+      applyAdminPrivilegesToUI();
       showDashboard();
       await loadDashboard();
       return;
@@ -47,8 +72,46 @@ async function checkSession() {
   showLogin();
 }
 
+function applyAdminPrivilegesToUI() {
+  const roleBadge = document.getElementById('admin-role-badge');
+  if (roleBadge && currentAdmin) {
+    const label = currentAdmin.role === 'super_admin' ? 'SUPER ADMIN' : 'ADMIN';
+    roleBadge.textContent = `${label}: ${currentAdmin.user} (${currentAdmin.assigned_function || 'Operations'})`;
+  }
+
+  const superPanel = document.getElementById('super-admin-panel');
+  if (superPanel) {
+    superPanel.style.display = hasPriv('manage_admins') ? 'block' : 'none';
+  }
+
+  const usersPanel = document.getElementById('overview-users-panel');
+  if (usersPanel) {
+    usersPanel.style.display = hasPriv('view_overview') ? 'block' : 'none';
+  }
+
+  const telForm = document.getElementById('sec-telemetry-form');
+  if (telForm) {
+    telForm.style.display = hasPriv('push_telemetry') ? 'grid' : 'none';
+  }
+
+  for (const [slug, priv] of Object.entries(SECTOR_PRIV_MAP)) {
+    const card = document.querySelector(`[data-sector-card="${slug}"]`);
+    const btn = card?.querySelector('[data-enter-sector]');
+    const allowed = hasPriv(priv);
+    if (card) card.style.opacity = allowed ? '1' : '0.55';
+    if (btn) {
+      btn.disabled = !allowed;
+      btn.textContent = allowed ? `Enter ${card.querySelector('h3')?.textContent} Data →` : 'Restricted (No Privilege)';
+    }
+    document.querySelectorAll(`#sec-quick-switch [data-enter-sector="${slug}"]`).forEach((qBtn) => {
+      qBtn.style.display = allowed ? 'inline-flex' : 'none';
+    });
+  }
+}
+
 function showLogin() {
   activeSectorSlug = null;
+  currentAdmin = null;
   document.getElementById('admin-login-box').style.display = 'grid';
   document.getElementById('admin-dashboard').style.display = 'none';
   document.getElementById('logout-btn').style.display = 'none';
@@ -83,7 +146,9 @@ async function handleLogin(e) {
   });
 
   if (res.ok) {
+    currentAdmin = await res.json();
     feedback.classList.remove('is-visible');
+    applyAdminPrivilegesToUI();
     showDashboard();
     await loadDashboard();
   } else {
@@ -100,14 +165,9 @@ async function handleLogout() {
 async function loadDashboard() {
   try {
     const opts = { credentials: 'same-origin' };
-    const [healthRes, summaryRes, usersRes, agriRes, miningRes, bioRes, aimlRes] = await Promise.all([
+    const [healthRes, summaryRes] = await Promise.all([
       fetch(`${API_BASE}/health`, opts),
       fetch(`${API_BASE}/summary`, opts),
-      fetch(`${API_BASE}/users`, opts),
-      fetch(`${API_BASE}/sectors/agriculture`, opts),
-      fetch(`${API_BASE}/sectors/mining`, opts),
-      fetch(`${API_BASE}/sectors/biotech`, opts),
-      fetch(`${API_BASE}/sectors/aiml`, opts),
     ]);
 
     if (healthRes.status === 401) {
@@ -117,7 +177,6 @@ async function loadDashboard() {
 
     const health = await healthRes.json();
     const summary = await summaryRes.json();
-    const usersData = await usersRes.json();
 
     document.getElementById('admin-pg-badge').textContent = `${health.engine.toUpperCase()} // ${health.database} · PG16`;
     document.getElementById('stat-users').textContent = summary.total_users ?? 0;
@@ -129,19 +188,30 @@ async function loadDashboard() {
     document.getElementById('stat-sat-records').textContent = `${summary.total_satellite_passes ?? 0} sat · ${summary.total_historical_records ?? 0} hist`;
     document.getElementById('stat-ops').textContent = `${summary.total_inquiries ?? 0} inq · ${summary.total_telemetry ?? 0} tel`;
 
-    renderOverviewUsers(usersData.users || []);
+    if (hasPriv('view_overview')) {
+      const usersRes = await fetch(`${API_BASE}/users`, opts);
+      if (usersRes.ok) {
+        const usersData = await usersRes.json();
+        renderOverviewUsers(usersData.users || []);
+      }
+    }
 
-    const sectorPayloads = [
-      ['agriculture', await agriRes.json()],
-      ['mining', await miningRes.json()],
-      ['biotech', await bioRes.json()],
-      ['aiml', await aimlRes.json()],
-    ];
+    if (hasPriv('manage_admins')) {
+      await loadAdmins();
+    }
 
-    for (const [slug, data] of sectorPayloads) {
+    for (const [slug, priv] of Object.entries(SECTOR_PRIV_MAP)) {
       const el = document.getElementById(`hub-counts-${slug}`);
-      if (!el || !data?.counts) continue;
+      if (!el) continue;
+      if (!hasPriv(priv)) {
+        el.innerHTML = '<span>Access restricted to assigned privilege</span>';
+        continue;
+      }
+      const sRes = await fetch(`${API_BASE}/sectors/${slug}`, opts);
+      if (!sRes.ok) continue;
+      const data = await sRes.json();
       const c = data.counts;
+      if (!c) continue;
       const baseCounts = `
         <span>Users: <strong>${c.users}</strong></span>
         <span>Inquiries: <strong>${c.inquiries}</strong></span>
@@ -517,6 +587,135 @@ window.deleteInquiry = async function deleteInquiry(id) {
     if (activeSectorSlug) await enterSector(activeSectorSlug);
     else await loadDashboard();
   }
+};
+
+async function loadAdmins() {
+  const res = await fetch(`${API_BASE}/admins`, { credentials: 'same-origin' });
+  if (!res.ok) return;
+  const data = await res.json();
+  cachedAdmins = data.admins || [];
+  renderAdminsTable(cachedAdmins);
+}
+
+function renderAdminsTable(admins) {
+  const badge = document.getElementById('stat-admins-badge');
+  const tbody = document.getElementById('admins-tbody');
+  if (badge) badge.textContent = `${admins.length} Admins`;
+  if (!tbody) return;
+  if (!admins.length) {
+    tbody.innerHTML = '<tr><td colspan="5">No admin accounts found.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = admins
+    .map((a) => {
+      const isSuper = a.role === 'super_admin';
+      const privTags = (a.privileges || [])
+        .map((p) => `<span class="badge-tag">${escapeHtml(p === '*' ? 'ALL (*)' : p)}</span>`)
+        .join(' ');
+      const actions = isSuper
+        ? '<small style="color:var(--ink-muted);">Primary Super Admin</small>'
+        : `
+          <div style="display:flex; gap:0.35rem; flex-wrap:wrap; margin-top:0.3rem;">
+            <button type="button" class="btn-sm" onclick="startEditAdmin(${a.id})">Edit Privileges</button>
+            <button type="button" class="btn-sm" onclick="toggleAdminActive(${a.id}, ${!a.is_active})">${a.is_active ? 'Disable' : 'Enable'}</button>
+            <button type="button" class="btn-sm" style="border-color:#991B1B;color:#991B1B;" onclick="deleteAdminAccount(${a.id})">Remove</button>
+          </div>`;
+
+      return `
+      <tr>
+        <td>#${a.id} · <strong>${escapeHtml(a.username)}</strong><br /><small>By: ${escapeHtml(a.created_by || 'system')}</small></td>
+        <td><strong>${escapeHtml(a.full_name)}</strong><br /><small>${escapeHtml(a.assigned_function)}</small></td>
+        <td><span class="badge-tag" style="${isSuper ? 'background:rgba(184,93,59,0.14);color:#B85D3B;' : ''}">${isSuper ? 'SUPER ADMIN' : 'ADMIN'}</span></td>
+        <td>${privTags || '<small>None</small>'}</td>
+        <td><span class="badge-tag">${a.is_active ? 'ACTIVE' : 'DISABLED'}</span>${actions}</td>
+      </tr>`;
+    })
+    .join('');
+}
+
+async function handleAssignAdminSubmit(e) {
+  e.preventDefault();
+  const editId = document.getElementById('admin-edit-id').value;
+  const username = document.getElementById('adm-username').value.trim();
+  const full_name = document.getElementById('adm-fullname').value.trim();
+  const assigned_function = document.getElementById('adm-function').value.trim();
+  const password = document.getElementById('adm-password').value;
+  const feedback = document.getElementById('assign-admin-feedback');
+  const privileges = Array.from(document.querySelectorAll('#adm-priv-checkboxes input[name="priv"]:checked')).map(
+    (cb) => cb.value
+  );
+
+  const isEdit = Boolean(editId);
+  const url = isEdit ? `${API_BASE}/admins/${editId}` : `${API_BASE}/admins`;
+  const method = isEdit ? 'PATCH' : 'POST';
+  const payload = isEdit
+    ? { assigned_function, privileges, ...(password ? { password } : {}) }
+    : { username, full_name, assigned_function, password, privileges };
+
+  const res = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (res.ok) {
+    feedback.textContent = isEdit
+      ? `Updated "${data.admin.username}" (${data.admin.assigned_function}).`
+      : `Assigned new admin "${data.admin.username}" as ${data.admin.assigned_function}.`;
+    feedback.classList.add('is-visible');
+    resetAdminForm();
+    await loadAdmins();
+  } else {
+    feedback.textContent = data.error || 'Could not save admin account.';
+    feedback.classList.add('is-visible');
+  }
+}
+
+window.startEditAdmin = function startEditAdmin(id) {
+  const admin = cachedAdmins.find((a) => a.id === id);
+  if (!admin) return;
+  document.getElementById('admin-edit-id').value = String(admin.id);
+  document.getElementById('adm-username').value = admin.username;
+  document.getElementById('adm-username').disabled = true;
+  document.getElementById('adm-fullname').value = admin.full_name;
+  document.getElementById('adm-fullname').disabled = true;
+  document.getElementById('adm-function').value = admin.assigned_function;
+  document.getElementById('adm-password').value = '';
+  document.getElementById('adm-pwd-hint').textContent = '(optional to keep current)';
+  document.getElementById('adm-submit-btn').textContent = 'Save Admin Privileges';
+  document.getElementById('adm-cancel-edit-btn').style.display = 'inline-flex';
+
+  const privSet = new Set(admin.privileges || []);
+  document.querySelectorAll('#adm-priv-checkboxes input[name="priv"]').forEach((cb) => {
+    cb.checked = privSet.has('*') || privSet.has(cb.value);
+  });
+};
+
+function resetAdminForm() {
+  document.getElementById('assign-admin-form')?.reset();
+  document.getElementById('admin-edit-id').value = '';
+  document.getElementById('adm-username').disabled = false;
+  document.getElementById('adm-fullname').disabled = false;
+  document.getElementById('adm-pwd-hint').textContent = '(min 6 chars)';
+  document.getElementById('adm-submit-btn').textContent = 'Assign New Admin';
+  document.getElementById('adm-cancel-edit-btn').style.display = 'none';
+}
+
+window.toggleAdminActive = async function toggleAdminActive(id, nextActive) {
+  const res = await fetch(`${API_BASE}/admins/${id}`, {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ is_active: nextActive }),
+  });
+  if (res.ok) await loadAdmins();
+};
+
+window.deleteAdminAccount = async function deleteAdminAccount(id) {
+  const res = await fetch(`${API_BASE}/admins/${id}`, { method: 'DELETE', credentials: 'same-origin' });
+  if (res.ok) await loadAdmins();
 };
 
 function escapeHtml(str) {

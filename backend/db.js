@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import pg from 'pg';
 
 const { Pool } = pg;
@@ -8,6 +9,32 @@ export const DATABASE_URL =
 export const pool = new Pool({
   connectionString: DATABASE_URL,
 });
+
+export const ALL_ADMIN_PRIVILEGES = [
+  'view_overview',
+  'view_farms',
+  'view_mining',
+  'view_biotech',
+  'view_aiml',
+  'manage_inquiries',
+  'push_telemetry',
+  'manage_admins',
+];
+
+export function hashAdminPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyAdminPassword(password, storedHash) {
+  const [salt, hashHex] = String(storedHash || '').split(':');
+  if (!salt || !hashHex) return false;
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const expected = Buffer.from(hashHex, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
 
 export async function initDatabase() {
   await pool.query(`
@@ -128,6 +155,19 @@ export async function initDatabase() {
       cloud_cover_pct DOUBLE PRECISION NOT NULL DEFAULT 5,
       land_surface_temp_c DOUBLE PRECISION NOT NULL DEFAULT 29,
       health_label TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_accounts (
+      id SERIAL PRIMARY KEY,
+      username TEXT UNIQUE NOT NULL,
+      full_name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'admin',
+      assigned_function TEXT NOT NULL DEFAULT 'Operations Admin',
+      privileges JSONB NOT NULL DEFAULT '[]'::jsonb,
+      is_active BOOLEAN NOT NULL DEFAULT true,
+      created_by TEXT NOT NULL DEFAULT 'system',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
 
@@ -412,6 +452,20 @@ export async function initDatabase() {
          ('MN-04', 'mining', 'ORE_PURITY', '94.2%'),
          ('AI-07', 'aiml', 'EDGE_LATENCY', '8ms'),
          ('BIO-02', 'biotech', 'BIOREACTOR_PH', '6.82')`
+    );
+  }
+
+  const superUsername = process.env.ADMIN_USERNAME || 'admin';
+  const superPassword = process.env.ADMIN_PASSWORD || 'tx_admin_pass';
+  const { rows: existingSuper } = await pool.query(
+    'SELECT id FROM admin_accounts WHERE username = $1',
+    [superUsername]
+  );
+  if (!existingSuper.length) {
+    await pool.query(
+      `INSERT INTO admin_accounts (username, full_name, password_hash, role, assigned_function, privileges, is_active, created_by)
+       VALUES ($1, 'TX Super Administrator', $2, 'super_admin', 'Super Administrator (All Privileges)', $3::jsonb, true, 'system')`,
+      [superUsername, hashAdminPassword(superPassword), JSON.stringify(['*', ...ALL_ADMIN_PRIVILEGES])]
     );
   }
 }
