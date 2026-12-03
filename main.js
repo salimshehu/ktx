@@ -319,6 +319,8 @@ function initUserRegistration(sectorApi) {
 
   const requestedService = new URLSearchParams(window.location.search).get('service');
   if (requestedService && SERVICE_TO_WORKSPACE[requestedService]) {
+    const regHeading = document.getElementById('register-heading');
+    if (regHeading) regHeading.textContent = `Register for ${requestedService}`;
     form.querySelectorAll('input[name="selected_services"]').forEach((cb) => {
       cb.checked = cb.value === requestedService;
     });

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TX</title>
-  <meta name="description" content="Vmines — Mining technology registration and industrial services." />
+  <meta name="description" content="Vmines — Mining technology services overview and registration." />
   <link rel="icon" type="image/svg+xml" href="/assets/ton618.svg" />
   <link rel="alternate icon" type="image/gif" href="/assets/ton618_sketch.gif" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -31,7 +31,8 @@
         </span>
         <span>TX</span>
       </a>
-      <div class="header-actions">
+      <div class="header-actions" style="display: flex; gap: 0.65rem; align-items: center;">
+        <a href="/register?service=Vmines" class="btn btn--primary" id="btn-vmines-register-top" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Register for Vmines &rarr;</a>
         <a href="/" class="btn btn--secondary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">&larr; Back to Home</a>
       </div>
     </div>
@@ -39,67 +40,25 @@
 
   <main style="padding-block: clamp(2.5rem, 5vw, 4rem);">
     <div class="container" style="display: grid; gap: 2.5rem;">
-      <!-- Large Vmines Mining Services Registration Section -->
-      <section class="hub-card" style="max-width: 980px; width: 100%; margin-inline: auto; padding: clamp(1.75rem, 3.5vw, 2.75rem);">
-        <div>
-          <span class="eyebrow">Mining Technology // Vmines</span>
-          <h1 class="section-title" style="font-size: clamp(1.85rem, 3vw, 2.5rem); margin-top: 0.3rem;">
-            Register for Vmines Mining Services
-          </h1>
-          <p style="color: var(--ink-secondary); font-size: 1rem; margin-top: 0.4rem; max-width: 62ch;">
-            Onboard your mine site or geological survey team for conveyor XRF ore sorting, pit-wall slope radar telemetry, and autonomous haulage optimization.
-          </p>
+      <!-- Vmines Overview Banner -->
+      <section class="hub-card" style="padding: 0; overflow: hidden;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: center;">
+          <div style="padding: clamp(1.75rem, 3.5vw, 2.75rem);">
+            <span class="eyebrow">Mining Technology // Vmines</span>
+            <h1 class="section-title" style="font-size: clamp(1.85rem, 3vw, 2.5rem); margin-top: 0.35rem;">
+              Mine Smart with Vmines
+            </h1>
+            <p style="color: var(--ink-secondary); font-size: 1rem; line-height: 1.65; margin-top: 0.75rem;">
+              Real-time conveyor XRF ore sorting, pit-wall slope stability radar, and autonomous haulage telemetry engineered to eliminate waste milling and maximize extraction safety.
+            </p>
+            <div style="margin-top: 1.35rem;">
+              <a href="/register?service=Vmines" class="btn btn--primary" id="btn-vmines-register" style="padding: 0.85rem 1.45rem; font-size: 0.95rem;">
+                Register for Vmines Mining Services &rarr;
+              </a>
+            </div>
+          </div>
+          <img src="/assets/vmines.jpg" alt="Vmines modern mining operations and geological survey" style="width: 100%; height: 100%; min-height: 280px; max-height: 380px; object-fit: cover;" />
         </div>
-
-        <form id="user-reg-form" style="display: grid; gap: 1.25rem; margin-top: 0.5rem;" novalidate>
-          <input type="checkbox" name="selected_services" value="Vmines" checked hidden />
-          <div class="form-row">
-            <div class="form-field">
-              <label for="user-full-name">Operations Lead / Engineer Name</label>
-              <input type="text" id="user-full-name" name="full_name" placeholder="Ibrahim Danjuma" required />
-            </div>
-            <div class="form-field">
-              <label for="user-phone">Phone Number</label>
-              <input type="tel" id="user-phone" name="phone_number" placeholder="+234 809 312 4400" required />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-field">
-              <label for="user-email">Work Email (Optional)</label>
-              <input type="email" id="user-email" name="email" placeholder="ops@vmines-site.com" />
-            </div>
-            <div class="form-field">
-              <label for="user-location">Mine Site Location (State / District)</label>
-              <input type="text" id="user-location" name="location" placeholder="Nasarawa, Jos Plateau" required />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-field">
-              <label for="user-id-type">Verifiable ID / License Type</label>
-              <select id="user-id-type" name="id_type" required>
-                <option value="NIN">National Identification Number (NIN)</option>
-                <option value="National Passport">International / National Passport</option>
-                <option value="Driver's License">Driver's License</option>
-                <option value="Voter's Card">Permanent Voter's Card (PVC)</option>
-              </select>
-            </div>
-            <div class="form-field">
-              <label for="user-id-number">ID / Verification Number</label>
-              <input type="text" id="user-id-number" name="id_number" placeholder="77102938411" required />
-            </div>
-          </div>
-
-          <button type="submit" class="btn btn--primary" id="user-reg-submit-btn" style="padding: 0.95rem 1.5rem; font-size: 1rem;">
-            Register &amp; Launch Vmines Console &rarr;
-          </button>
-          <div class="form-feedback" id="user-reg-feedback" role="status" aria-live="polite"></div>
-          <div class="form-feedback" id="hausa-lang-banner" role="region" aria-live="polite" style="display: none;">
-            <span id="hausa-lang-text"></span>
-            <button type="button" class="btn-sm" id="btn-toggle-hausa">Switch Language</button>
-          </div>
-        </form>
       </section>
 
       <!-- Vmines Mining Services Described With Images -->
@@ -143,10 +102,14 @@
             </div>
           </article>
         </div>
+
+        <div style="margin-top: 2rem; text-align: center;">
+          <a href="/register?service=Vmines" class="btn btn--primary" id="btn-vmines-register-bottom" style="padding: 0.9rem 1.75rem; font-size: 1rem;">
+            Register for Vmines Now &rarr;
+          </a>
+        </div>
       </section>
     </div>
   </main>
-
-  <script type="module" src="main.js"></script>
 </body>
 </html>

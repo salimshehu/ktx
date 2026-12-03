@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TX</title>
-  <meta name="description" content="farmS — Precision Agriculture registration and full service overview." />
+  <meta name="description" content="farmS — Precision Agriculture services overview and registration." />
   <link rel="icon" type="image/svg+xml" href="/assets/ton618.svg" />
   <link rel="alternate icon" type="image/gif" href="/assets/ton618_sketch.gif" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -31,7 +31,8 @@
         </span>
         <span>TX</span>
       </a>
-      <div class="header-actions">
+      <div class="header-actions" style="display: flex; gap: 0.65rem; align-items: center;">
+        <a href="/register?service=farmS" class="btn btn--primary" id="btn-farms-register-top" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Register for farmS &rarr;</a>
         <a href="/" class="btn btn--secondary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">&larr; Back to Home</a>
       </div>
     </div>
@@ -39,67 +40,25 @@
 
   <main style="padding-block: clamp(2.5rem, 5vw, 4rem);">
     <div class="container" style="display: grid; gap: 2.5rem;">
-      <!-- Large farmS Registration Section -->
-      <section class="hub-card" style="max-width: 980px; width: 100%; margin-inline: auto; padding: clamp(1.75rem, 3.5vw, 2.75rem);">
-        <div>
-          <span class="eyebrow">Precision Agriculture // farmS</span>
-          <h1 class="section-title" style="font-size: clamp(1.85rem, 3vw, 2.5rem); margin-top: 0.3rem;">
-            Register for farmS Services
-          </h1>
-          <p style="color: var(--ink-secondary); font-size: 1rem; margin-top: 0.4rem; max-width: 62ch;">
-            Create your farmer profile to unlock walk-around GPS field mapping, AI satellite &amp; weather health predictions, yield detection, and offline turn-by-turn field navigation.
-          </p>
+      <!-- farmS Overview Banner -->
+      <section class="hub-card" style="padding: 0; overflow: hidden;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: center;">
+          <div style="padding: clamp(1.75rem, 3.5vw, 2.75rem);">
+            <span class="eyebrow">Precision Agriculture // farmS</span>
+            <h1 class="section-title" style="font-size: clamp(1.85rem, 3vw, 2.5rem); margin-top: 0.35rem;">
+              Farm Smart with farmS
+            </h1>
+            <p style="color: var(--ink-secondary); font-size: 1rem; line-height: 1.65; margin-top: 0.75rem;">
+              Walk-around GPS field mapping, multi-season satellite &amp; weather health predictions, spectral yield detection, fertilizer/water prescriptions, and offline turn-by-turn field navigation.
+            </p>
+            <div style="margin-top: 1.35rem;">
+              <a href="/register?service=farmS" class="btn btn--primary" id="btn-farms-register" style="padding: 0.85rem 1.45rem; font-size: 0.95rem;">
+                Register for farmS Services &rarr;
+              </a>
+            </div>
+          </div>
+          <img src="/assets/farms.jpg" alt="farmS precision agriculture drone over terraced fields" style="width: 100%; height: 100%; min-height: 280px; max-height: 380px; object-fit: cover;" />
         </div>
-
-        <form id="user-reg-form" style="display: grid; gap: 1.25rem; margin-top: 0.5rem;" novalidate>
-          <input type="checkbox" name="selected_services" value="farmS" checked hidden />
-          <div class="form-row">
-            <div class="form-field">
-              <label for="user-full-name">Farmer / Agronomist Full Name</label>
-              <input type="text" id="user-full-name" name="full_name" placeholder="Amina Bello" required />
-            </div>
-            <div class="form-field">
-              <label for="user-phone">Phone Number</label>
-              <input type="tel" id="user-phone" name="phone_number" placeholder="+234 803 451 9021" required />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-field">
-              <label for="user-email">Email (Optional)</label>
-              <input type="email" id="user-email" name="email" placeholder="amina@farms.ng" />
-            </div>
-            <div class="form-field">
-              <label for="user-location">Farm Location (State / LGA)</label>
-              <input type="text" id="user-location" name="location" placeholder="Kano, Dawakin Tofa" required />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-field">
-              <label for="user-id-type">Verifiable ID Type</label>
-              <select id="user-id-type" name="id_type" required>
-                <option value="NIN">National Identification Number (NIN)</option>
-                <option value="Voter's Card">Permanent Voter's Card (PVC)</option>
-                <option value="National Passport">International / National Passport</option>
-                <option value="Driver's License">Driver's License</option>
-              </select>
-            </div>
-            <div class="form-field">
-              <label for="user-id-number">ID / NIN Number (Validated Later)</label>
-              <input type="text" id="user-id-number" name="id_number" placeholder="48291038471" required />
-            </div>
-          </div>
-
-          <button type="submit" class="btn btn--primary" id="user-reg-submit-btn" style="padding: 0.95rem 1.5rem; font-size: 1rem;">
-            Register &amp; Launch farmS Workspace &rarr;
-          </button>
-          <div class="form-feedback" id="user-reg-feedback" role="status" aria-live="polite"></div>
-          <div class="form-feedback" id="hausa-lang-banner" role="region" aria-live="polite" style="display: none; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
-            <span id="hausa-lang-text"></span>
-            <button type="button" class="btn-sm" id="btn-toggle-hausa">Switch to Hausa</button>
-          </div>
-        </form>
       </section>
 
       <!-- All farmS Services Described With Images -->
@@ -154,10 +113,14 @@
             </div>
           </article>
         </div>
+
+        <div style="margin-top: 2rem; text-align: center;">
+          <a href="/register?service=farmS" class="btn btn--primary" id="btn-farms-register-bottom" style="padding: 0.9rem 1.75rem; font-size: 1rem;">
+            Register for farmS Now &rarr;
+          </a>
+        </div>
       </section>
     </div>
   </main>
-
-  <script type="module" src="main.js"></script>
 </body>
 </html>
