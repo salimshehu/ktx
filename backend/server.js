@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool, initDatabase } from './db.js';
 import { recommendCropForPolygon, recommendCropForFarm } from './cropAdvisor.js';
+import { predictHealthForPolygon, predictHealthForFarm } from './farmHealthAI.js';
 import { detectNorthernHausa, detectNigerianLanguage } from '../hausaLocalization.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -427,6 +428,10 @@ const server = http.createServer(async (req, res) => {
       await sendStaticFile(res, 'hausaLocalization.js', 200, secHeaders);
       return;
     }
+    if (req.method === 'GET' && url.pathname === '/farmHealthAI.js') {
+      await sendStaticFile(res, 'farmHealthAI.js', 200, secHeaders);
+      return;
+    }
     if (req.method === 'GET' && url.pathname === '/sw.js') {
       await sendStaticFile(res, 'sw.js', 200, secHeaders);
       return;
@@ -472,6 +477,24 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/farms/historical-records') {
       const { rows } = await pool.query('SELECT * FROM field_historical_records ORDER BY id ASC');
       sendJson(res, 200, { records: rows }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/farms/satellite-history') {
+      const { rows } = await pool.query('SELECT * FROM satellite_imagery_history ORDER BY captured_at ASC');
+      sendJson(res, 200, { records: rows }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/farms/predict-health') {
+      const body = await readJsonBody(req);
+      const coordinates = Array.isArray(body.coordinates) ? body.coordinates : [];
+      if (coordinates.length < 3) {
+        sendJson(res, 400, { error: 'At least 3 GPS coordinates are required.' }, secHeaders);
+        return;
+      }
+      const prediction = await predictHealthForPolygon(pool, coordinates, body.weather || {}, body.crop_type || 'Maize');
+      sendJson(res, 200, prediction, secHeaders);
       return;
     }
 
@@ -629,6 +652,17 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && /^\/api\/farms\/\d+\/ai-health$/.test(url.pathname)) {
+      const farmId = Number(url.pathname.split('/')[3]);
+      const prediction = await predictHealthForFarm(pool, farmId);
+      if (!prediction) {
+        sendJson(res, 404, { error: 'Farm not found.' }, secHeaders);
+        return;
+      }
+      sendJson(res, 200, prediction, secHeaders);
+      return;
+    }
+
     if (req.method === 'GET' && /^\/api\/farms\/\d+\/insights$/.test(url.pathname)) {
       const farmId = Number(url.pathname.split('/')[3]);
       const { rows } = await pool.query('SELECT * FROM farms WHERE id = $1', [farmId]);
@@ -649,7 +683,16 @@ const server = http.createServer(async (req, res) => {
       const rainProb = Math.round(15 + (1 - seed) * 65);
       const isPaid = farm.plan_tier !== 'free';
 
+      const weather = {
+        temperature_c: tempC,
+        humidity_pct: Math.round(48 + (1 - seed) * 30),
+        rain_probability_pct: rainProb,
+        wind_kmh: Math.round(8 + seed * 14),
+        forecast: rainProb > 50 ? 'Scattered afternoon showers expected' : 'Clear daylight · optimal spray window',
+      };
+
       const cropRecommendation = await recommendCropForFarm(pool, farm.id);
+      const aiHealthPrediction = await predictHealthForFarm(pool, farm.id, weather);
 
       sendJson(
         res,
@@ -661,13 +704,7 @@ const server = http.createServer(async (req, res) => {
           plan_tier: farm.plan_tier,
           area_hectares: Number(farm.area_hectares),
           centroid: { lat: Number(centroid.lat.toFixed(4)), lng: Number(centroid.lng.toFixed(4)) },
-          weather: {
-            temperature_c: tempC,
-            humidity_pct: Math.round(48 + (1 - seed) * 30),
-            rain_probability_pct: rainProb,
-            wind_kmh: Math.round(8 + seed * 14),
-            forecast: rainProb > 50 ? 'Scattered afternoon showers expected' : 'Clear daylight · optimal spray window',
-          },
+          weather,
           crop_health: {
             ndvi: Number(ndvi),
             status: Number(ndvi) >= 0.75 ? 'Healthy Canopy' : 'Moderate Moisture Stress',
@@ -681,6 +718,7 @@ const server = http.createServer(async (req, res) => {
               : 'Upgrade to Pro Subscription for dedicated agronomist review & variable-rate maps.',
           },
           crop_recommendation: cropRecommendation,
+          ai_health_prediction: aiHealthPrediction,
         },
         secHeaders
       );

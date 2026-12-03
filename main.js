@@ -5,6 +5,7 @@
 import { recommendBestCrop } from '/cropAdvisor.js';
 import { getNavigationGuidance } from '/fieldNavigator.js';
 import { detectNigerianLanguage, UI_TRANSLATIONS } from '/hausaLocalization.js';
+import { predictAndInterpretFarmHealth } from '/farmHealthAI.js';
 
 const API_BASE = '/api';
 const CACHE_KEY = 'farms_offline_cache_v1';
@@ -527,6 +528,7 @@ async function initFarmerHub() {
 
   let cachedFarms = readCache().farms || [];
   let cachedHistorical = readCache().historicalRecords || [];
+  let cachedSatelliteHistory = readCache().satelliteHistory || [];
   let activeFarm = null;
   let activeObservations = [];
   let currentWalkerPos = null;
@@ -543,6 +545,17 @@ async function initFarmerHub() {
     }
   } catch {
     // use cachedHistorical
+  }
+
+  // Fetch & cache historical satellite imagery for offline AI health prediction
+  try {
+    const sRes = await fetch(`${API_BASE}/farms/satellite-history`);
+    if (sRes.ok) {
+      cachedSatelliteHistory = (await sRes.json()).records || [];
+      writeCache({ satelliteHistory: cachedSatelliteHistory });
+    }
+  } catch {
+    // use cachedSatelliteHistory
   }
 
   function computeAreaHectares(pts) {
@@ -868,6 +881,47 @@ async function initFarmerHub() {
     await loadFarmInsights(farmSelect.value);
   }
 
+  function renderAiHealthPrediction(ai) {
+    const scoreEl = document.getElementById('ai-health-score');
+    const statusEl = document.getElementById('ai-health-status');
+    const prevCropsEl = document.getElementById('ai-prev-crops');
+    const ndvi14dEl = document.getElementById('ai-ndvi-14d');
+    const spectralEl = document.getElementById('ai-spectral-summary');
+    const riskEl = document.getElementById('ai-risk-breakdown');
+    const interpEl = document.getElementById('ai-interpretation');
+    const prescEl = document.getElementById('ai-prescriptions');
+    if (!scoreEl || !ai) return;
+
+    scoreEl.textContent = `${ai.predicted_health_score}/100`;
+    statusEl.textContent = ai.predicted_status;
+    if (ai.predicted_health_score >= 75) {
+      statusEl.style.background = 'rgba(27, 67, 50, 0.12)';
+      statusEl.style.color = '#1B4332';
+    } else if (ai.predicted_health_score >= 55) {
+      statusEl.style.background = 'rgba(184, 93, 59, 0.12)';
+      statusEl.style.color = '#B85D3B';
+    } else {
+      statusEl.style.background = 'rgba(185, 28, 28, 0.12)';
+      statusEl.style.color = '#991B1B';
+    }
+
+    const prev = (ai.previously_cultivated || []).slice(0, 3).map((c) => `${c.crop} (${c.season})`).join(', ');
+    prevCropsEl.textContent = prev ? `Previous: ${prev}` : 'Previous: Baseline satellite zone';
+    ndvi14dEl.textContent = `NDVI ${ai.projected_ndvi_14d}`;
+    if (ai.spectral_indices) {
+      spectralEl.textContent = `NDVI ${ai.spectral_indices.ndvi} · NDRE ${ai.spectral_indices.ndre} · NDWI ${ai.spectral_indices.ndwi}`;
+    }
+    if (ai.risk_probabilities) {
+      riskEl.textContent = `Drought ${ai.risk_probabilities.drought_stress_pct}% · Nutrient ${ai.risk_probabilities.nutrient_stress_pct}% · Pest ${ai.risk_probabilities.pest_disease_pct}%`;
+    }
+    interpEl.textContent = ai.human_interpretation || 'No interpretation available.';
+    if (Array.isArray(ai.actionable_prescriptions) && ai.actionable_prescriptions.length) {
+      prescEl.innerHTML = ai.actionable_prescriptions.map((p) => `<li>${escapeHtml(p)}</li>`).join('');
+    } else {
+      prescEl.innerHTML = '<li>Continue standard monitoring schedule.</li>';
+    }
+  }
+
   async function loadFarmInsights(farmId) {
     if (!farmId) return;
     activeFarm = cachedFarms.find((f) => String(f.id) === String(farmId)) || null;
@@ -886,14 +940,17 @@ async function initFarmerHub() {
 
     if (!d && activeFarm) {
       const rec = recommendBestCrop(cachedHistorical, activeFarm.coordinates || []);
+      const offlineWeather = { temperature_c: rec.field_summary.temperature_c, rain_probability_pct: 35, humidity_pct: 55, forecast: 'Offline cached forecast' };
+      const offlineAi = predictAndInterpretFarmHealth(cachedSatelliteHistory, offlineWeather, activeFarm.coordinates || [], activeFarm.crop_type);
       d = {
         farm_name: activeFarm.farm_name,
         area_hectares: activeFarm.area_hectares,
         plan_tier: activeFarm.plan_tier,
         centroid: rec.centroid,
-        weather: { temperature_c: rec.field_summary.temperature_c, rain_probability_pct: 35, forecast: 'Offline cached forecast' },
+        weather: offlineWeather,
         crop_health: { ndvi: 0.78, status: 'Healthy Canopy (Cached)', soil_moisture_pct: rec.field_summary.soil_moisture_pct, irrigation_advisory: 'Offline schedule', pest_risk: 'Cached advisory', agronomist_note: 'Offline mode active.' },
         crop_recommendation: rec,
+        ai_health_prediction: offlineAi,
       };
     }
 
@@ -913,6 +970,9 @@ async function initFarmerHub() {
         document.getElementById('ins-best-crop').textContent = `${d.crop_recommendation.recommended_crop} (${d.crop_recommendation.confidence_score}%)`;
         document.getElementById('ins-best-crop-sub').textContent = `Alt: ${d.crop_recommendation.alternative_crop} · ${d.crop_recommendation.field_summary.historical_samples} historical records`;
       }
+
+      const ai = d.ai_health_prediction || (activeFarm ? predictAndInterpretFarmHealth(cachedSatelliteHistory, d.weather, activeFarm.coordinates || [], activeFarm.crop_type) : null);
+      if (ai) renderAiHealthPrediction(ai);
     }
 
     await loadObservations(farmId);

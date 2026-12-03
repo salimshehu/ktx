@@ -405,6 +405,46 @@
               </div>
             </div>
           </div>
+
+          <div class="hub-card" id="ai-health-card" style="margin-top: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+              <div>
+                <span class="eyebrow" style="font-size: 0.7rem;">Multi-Season Satellite + Weather AI</span>
+                <h2 style="font-size: 1.25rem; margin-top: 0.2rem;">AI Satellite &amp; Weather Health Predictor</h2>
+              </div>
+              <span id="ai-health-status" style="font-family: var(--font-mono); font-size: 0.78rem; padding: 0.3rem 0.65rem; border-radius: 4px; background: rgba(27, 67, 50, 0.1); color: #1B4332; font-weight: 600;">Analyzing field...</span>
+            </div>
+
+            <div class="insights-grid" style="margin-top: 1rem;">
+              <div class="insight-tile">
+                <div class="insight-tile__label">Predicted Health Score</div>
+                <div class="insight-tile__val" id="ai-health-score">—</div>
+                <div class="insight-tile__sub" id="ai-prev-crops">Previous crops: —</div>
+              </div>
+              <div class="insight-tile">
+                <div class="insight-tile__label">14-Day NDVI Forecast</div>
+                <div class="insight-tile__val" id="ai-ndvi-14d">—</div>
+                <div class="insight-tile__sub" id="ai-spectral-summary">NDVI / NDRE / NDWI</div>
+              </div>
+              <div class="insight-tile" style="grid-column: span 2;">
+                <div class="insight-tile__label">Stress Risk Probabilities</div>
+                <div class="insight-tile__val" style="font-size: 0.98rem;" id="ai-risk-breakdown">—</div>
+                <div class="insight-tile__sub">Drought · Nutrient · Pest &amp; Disease</div>
+              </div>
+            </div>
+
+            <div class="insight-tile" style="margin-top: 0.85rem;">
+              <div class="insight-tile__label">AI Field Interpretation</div>
+              <p id="ai-interpretation" style="margin: 0.35rem 0 0; font-size: 0.92rem; line-height: 1.5; color: var(--ink-primary);">Select or demarcate a farm to run AI interpretation.</p>
+            </div>
+
+            <div class="insight-tile" style="margin-top: 0.85rem;">
+              <div class="insight-tile__label">Actionable Prescriptions</div>
+              <ul id="ai-prescriptions" style="margin: 0.4rem 0 0; padding-left: 1.2rem; font-size: 0.88rem; line-height: 1.5; color: var(--ink-secondary);">
+                <li>Awaiting farm telemetry...</li>
+              </ul>
+            </div>
+          </div>
         </div>
 
         <!-- Vmines Workspace -->

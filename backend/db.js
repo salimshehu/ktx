@@ -113,6 +113,22 @@ export async function initDatabase() {
       status TEXT NOT NULL DEFAULT 'open',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    CREATE TABLE IF NOT EXISTS satellite_imagery_history (
+      id SERIAL PRIMARY KEY,
+      region_name TEXT NOT NULL,
+      lat DOUBLE PRECISION NOT NULL,
+      lng DOUBLE PRECISION NOT NULL,
+      captured_at DATE NOT NULL,
+      season TEXT NOT NULL,
+      crop_cultivated TEXT NOT NULL,
+      ndvi DOUBLE PRECISION NOT NULL,
+      ndre DOUBLE PRECISION NOT NULL,
+      ndwi DOUBLE PRECISION NOT NULL,
+      cloud_cover_pct DOUBLE PRECISION NOT NULL DEFAULT 5,
+      land_surface_temp_c DOUBLE PRECISION NOT NULL DEFAULT 29,
+      health_label TEXT NOT NULL
+    );
   `);
 
   await pool.query(`
@@ -196,6 +212,28 @@ export async function initDatabase() {
           o
         );
       }
+    }
+  }
+
+  const { rows: satCount } = await pool.query('SELECT COUNT(*)::int AS count FROM satellite_imagery_history');
+  if (satCount[0].count === 0) {
+    const seedSat = [
+      ['Kano Savanna', 11.982, 8.522, '2023-08-18', '2023 Wet', 'Sorghum', 0.72, 0.48, 0.24, 6, 30, 'Healthy'],
+      ['Kano Savanna', 11.983, 8.521, '2024-08-22', '2024 Wet', 'Maize', 0.79, 0.54, 0.30, 4, 28, 'Healthy'],
+      ['Kano Savanna', 11.984, 8.523, '2025-08-20', '2025 Wet', 'Soybean', 0.81, 0.57, 0.32, 3, 27, 'Healthy'],
+      ['Kano Savanna', 11.982, 8.522, '2026-07-12', '2026 Early', 'Maize', 0.76, 0.49, 0.27, 8, 29, 'Healthy'],
+      ['Dryland Sahel', 12.65, 7.95, '2024-08-14', '2024 Wet', 'Sorghum', 0.58, 0.36, 0.11, 2, 34, 'Water Deficit'],
+      ['Dryland Sahel', 13.03, 8.32, '2025-08-10', '2025 Wet', 'Sorghum', 0.62, 0.39, 0.15, 3, 33, 'Moderate Stress'],
+      ['Hadejia Floodplain', 12.45, 10.04, '2025-09-02', '2025 Wet', 'Rice', 0.86, 0.61, 0.41, 9, 27, 'Healthy'],
+      ['Guinea Savanna', 10.52, 7.43, '2025-08-25', '2025 Wet', 'Cassava', 0.80, 0.52, 0.31, 7, 27, 'Healthy'],
+    ];
+    for (const s of seedSat) {
+      await pool.query(
+        `INSERT INTO satellite_imagery_history
+         (region_name, lat, lng, captured_at, season, crop_cultivated, ndvi, ndre, ndwi, cloud_cover_pct, land_surface_temp_c, health_label)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        s
+      );
     }
   }
 
