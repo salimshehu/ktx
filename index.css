@@ -229,8 +229,7 @@ h1, h2, h3, h4 {
    Header & Navigation
    ========================================================================== */
 .site-header {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 100;
   background-color: #0e110f;
   background-image: linear-gradient(rgba(14, 17, 15, 0.22), rgba(14, 17, 15, 0.28)), url('/assets/ton618_sketch.gif');
