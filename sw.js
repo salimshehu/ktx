@@ -1,9 +1,13 @@
-const CACHE_NAME = 'farms-offline-v8';
+const CACHE_NAME = 'farms-offline-v9';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/register',
   '/register.html',
+  '/farms',
+  '/vmines',
+  '/biotx',
+  '/techx',
   '/index.css',
   '/main.js',
   '/cropAdvisor.js',

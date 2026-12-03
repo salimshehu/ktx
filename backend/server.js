@@ -971,6 +971,11 @@ const server = http.createServer(async (req, res) => {
       await sendStaticFile(res, 'register.html', 200, secHeaders);
       return;
     }
+    if (req.method === 'GET' && /^\/(farms|vmines|biotx|techx)(\.html)?$/.test(url.pathname)) {
+      const page = url.pathname.replace(/^\//, '').replace(/\.html$/, '') + '.html';
+      await sendStaticFile(res, page, 200, secHeaders);
+      return;
+    }
     if (req.method === 'GET' && url.pathname === '/index.css') {
       await sendStaticFile(res, 'index.css', 200, secHeaders);
       return;

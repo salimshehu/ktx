@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TX</title>
+  <meta name="description" content="Vmines — Mining technology registration and industrial services." />
+  <link rel="icon" type="image/svg+xml" href="/assets/ton618.svg" />
+  <link rel="alternate icon" type="image/gif" href="/assets/ton618_sketch.gif" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="index.css" />
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-mark" aria-label="TX Home">
+        <span class="brand-mark__emblem" aria-hidden="true">
+          <svg class="ton618-sketch" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path class="ton618-jet" d="M20 2L20 13M20 27L20 38" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="2 2" />
+            <g class="ton618-disk">
+              <ellipse cx="20" cy="20" rx="17" ry="6.2" transform="rotate(-24 20 20)" stroke="currentColor" stroke-width="1.25" stroke-dasharray="5 3 2 3" />
+              <ellipse cx="20" cy="20" rx="14.5" ry="5" transform="rotate(-24 20 20)" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.7" />
+            </g>
+            <g class="ton618-disk-inner">
+              <circle cx="20" cy="20" r="6.8" stroke="currentColor" stroke-width="1.35" stroke-dasharray="6 2.5" />
+            </g>
+            <circle cx="20" cy="20" r="3.4" fill="currentColor" />
+          </svg>
+        </span>
+        <span>TX</span>
+      </a>
+      <div class="header-actions">
+        <a href="/" class="btn btn--secondary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">&larr; Back to Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main style="padding-block: clamp(2.5rem, 5vw, 4rem);">
+    <div class="container" style="display: grid; gap: 2.5rem;">
+      <!-- Large Vmines Mining Services Registration Section -->
+      <section class="hub-card" style="max-width: 980px; width: 100%; margin-inline: auto; padding: clamp(1.75rem, 3.5vw, 2.75rem);">
+        <div>
+          <span class="eyebrow">Mining Technology // Vmines</span>
+          <h1 class="section-title" style="font-size: clamp(1.85rem, 3vw, 2.5rem); margin-top: 0.3rem;">
+            Register for Vmines Mining Services
+          </h1>
+          <p style="color: var(--ink-secondary); font-size: 1rem; margin-top: 0.4rem; max-width: 62ch;">
+            Onboard your mine site or geological survey team for conveyor XRF ore sorting, pit-wall slope radar telemetry, and autonomous haulage optimization.
+          </p>
+        </div>
+
+        <form id="user-reg-form" style="display: grid; gap: 1.25rem; margin-top: 0.5rem;" novalidate>
+          <input type="checkbox" name="selected_services" value="Vmines" checked hidden />
+          <div class="form-row">
+            <div class="form-field">
+              <label for="user-full-name">Operations Lead / Engineer Name</label>
+              <input type="text" id="user-full-name" name="full_name" placeholder="Ibrahim Danjuma" required />
+            </div>
+            <div class="form-field">
+              <label for="user-phone">Phone Number</label>
+              <input type="tel" id="user-phone" name="phone_number" placeholder="+234 809 312 4400" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-field">
+              <label for="user-email">Work Email (Optional)</label>
+              <input type="email" id="user-email" name="email" placeholder="ops@vmines-site.com" />
+            </div>
+            <div class="form-field">
+              <label for="user-location">Mine Site Location (State / District)</label>
+              <input type="text" id="user-location" name="location" placeholder="Nasarawa, Jos Plateau" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-field">
+              <label for="user-id-type">Verifiable ID / License Type</label>
+              <select id="user-id-type" name="id_type" required>
+                <option value="NIN">National Identification Number (NIN)</option>
+                <option value="National Passport">International / National Passport</option>
+                <option value="Driver's License">Driver's License</option>
+                <option value="Voter's Card">Permanent Voter's Card (PVC)</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="user-id-number">ID / Verification Number</label>
+              <input type="text" id="user-id-number" name="id_number" placeholder="77102938411" required />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn--primary" id="user-reg-submit-btn" style="padding: 0.95rem 1.5rem; font-size: 1rem;">
+            Register &amp; Launch Vmines Console &rarr;
+          </button>
+          <div class="form-feedback" id="user-reg-feedback" role="status" aria-live="polite"></div>
+          <div class="form-feedback" id="hausa-lang-banner" role="region" aria-live="polite" style="display: none;">
+            <span id="hausa-lang-text"></span>
+            <button type="button" class="btn-sm" id="btn-toggle-hausa">Switch Language</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Vmines Mining Services Described With Images -->
+      <section aria-labelledby="vmines-services-heading">
+        <div style="margin-bottom: 1.5rem;">
+          <span class="eyebrow">Vmines Industrial Capabilities</span>
+          <h2 class="section-title" id="vmines-services-heading" style="margin-top: 0.25rem;">Mining Services &amp; Site Telemetry</h2>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
+          <article class="hub-card" style="padding: 0; overflow: hidden;">
+            <img src="/assets/vmines.jpg" alt="Vmines XRF conveyor ore sorting" style="width: 100%; height: 210px; object-fit: cover;" />
+            <div style="padding: 1.25rem;">
+              <span class="eyebrow" style="font-size: 0.68rem;">Mining 01</span>
+              <h3 style="font-size: 1.2rem; margin: 0.3rem 0;">Conveyor XRF Ore Assay</h3>
+              <p style="font-size: 0.88rem; color: var(--ink-secondary); line-height: 1.55;">
+                Real-time elemental scanning on primary conveyor belts rejects waste rock pre-mill, cutting energy consumption and boosting concentrate purity.
+              </p>
+            </div>
+          </article>
+
+          <article class="hub-card" style="padding: 0; overflow: hidden;">
+            <img src="/assets/vmines.jpg" alt="Pit-wall slope stability radar" style="width: 100%; height: 210px; object-fit: cover; object-position: left bottom;" />
+            <div style="padding: 1.25rem;">
+              <span class="eyebrow" style="font-size: 0.68rem;">Mining 02</span>
+              <h3 style="font-size: 1.2rem; margin: 0.3rem 0;">Slope Stability Radar &amp; Safety</h3>
+              <p style="font-size: 0.88rem; color: var(--ink-secondary); line-height: 1.55;">
+                Sub-millimeter pit-wall deformation tracking alerts site supervisors hours before ground movement, protecting haulage crews and heavy equipment.
+              </p>
+            </div>
+          </article>
+
+          <article class="hub-card" style="padding: 0; overflow: hidden;">
+            <img src="/assets/techx.jpg" alt="Autonomous haulage fleet telemetry" style="width: 100%; height: 210px; object-fit: cover;" />
+            <div style="padding: 1.25rem;">
+              <span class="eyebrow" style="font-size: 0.68rem;">Mining 03</span>
+              <h3 style="font-size: 1.2rem; margin: 0.3rem 0;">Haulage Fleet &amp; Grade Telemetry</h3>
+              <p style="font-size: 0.88rem; color: var(--ink-secondary); line-height: 1.55;">
+                Live dispatch routing and edge telemetry synchronize excavators, crushers, and assay labs across remote open-pit operations.
+              </p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
