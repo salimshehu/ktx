@@ -967,6 +967,10 @@ const server = http.createServer(async (req, res) => {
       await sendStaticFile(res, 'index.html', 200, secHeaders);
       return;
     }
+    if (req.method === 'GET' && (url.pathname === '/register' || url.pathname === '/register.html')) {
+      await sendStaticFile(res, 'register.html', 200, secHeaders);
+      return;
+    }
     if (req.method === 'GET' && url.pathname === '/index.css') {
       await sendStaticFile(res, 'index.css', 200, secHeaders);
       return;

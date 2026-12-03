@@ -279,10 +279,6 @@ function initHausaLocalization() {
 }
 
 function initUserRegistration(sectorApi) {
-  const form = document.getElementById('user-reg-form');
-  const feedback = document.getElementById('user-reg-feedback');
-  if (!form || !feedback) return;
-
   const SERVICE_TO_WORKSPACE = {
     farmS: 'farms-workspace',
     Vmines: 'vmines-workspace',
@@ -291,6 +287,7 @@ function initUserRegistration(sectorApi) {
   };
 
   function prefillFarmForm(user) {
+    if (!user) return;
     const fName = document.getElementById('farm-farmer-name');
     const fPhone = document.getElementById('farm-phone');
     const fLoc = document.getElementById('farm-location');
@@ -303,6 +300,22 @@ function initUserRegistration(sectorApi) {
     if (fIdNum && !fIdNum.value) fIdNum.value = user.id_number || '';
     if (user.location) updateDialectDetection(user.location);
   }
+
+  // On index.html: handle ?launch=<service> redirect from /register and prefill saved user
+  const launchService = new URLSearchParams(window.location.search).get('launch');
+  if (launchService && SERVICE_TO_WORKSPACE[launchService] && sectorApi && document.getElementById('active-sector-panel')) {
+    sectorApi.openSector(SERVICE_TO_WORKSPACE[launchService]);
+  }
+  try {
+    const savedUser = JSON.parse(localStorage.getItem('tx_registered_user_v1') || 'null');
+    if (savedUser) prefillFarmForm(savedUser);
+  } catch {
+    // ignore
+  }
+
+  const form = document.getElementById('user-reg-form');
+  const feedback = document.getElementById('user-reg-feedback');
+  if (!form || !feedback) return;
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -342,13 +355,17 @@ function initUserRegistration(sectorApi) {
         } catch {
           // ignore
         }
-        feedback.textContent = `Welcome, ${full_name}! Registered with ${selected_services.join(', ')}. Launching ${selected_services[0]}...`;
+        const primaryService = selected_services[0];
+        feedback.textContent = `Welcome, ${full_name}! Registered with ${selected_services.join(', ')}. Launching ${primaryService}...`;
         feedback.classList.add('is-visible');
-        if (selected_services.includes('farmS')) {
-          prefillFarmForm(data.user);
+
+        const targetWs = SERVICE_TO_WORKSPACE[primaryService];
+        if (targetWs && sectorApi && document.getElementById('active-sector-panel')) {
+          if (selected_services.includes('farmS')) prefillFarmForm(data.user);
+          sectorApi.openSector(targetWs);
+        } else {
+          window.location.href = `/?launch=${encodeURIComponent(primaryService)}#active-sector-panel`;
         }
-        const targetWs = SERVICE_TO_WORKSPACE[selected_services[0]];
-        if (targetWs && sectorApi) sectorApi.openSector(targetWs);
         return;
       }
     } catch {
