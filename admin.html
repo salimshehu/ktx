@@ -38,9 +38,22 @@
     .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.78rem; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: transparent; cursor: pointer; }
     .btn-sm:hover { background-color: var(--bg-secondary); border-color: var(--ink-primary); }
     .telemetry-form { display: grid; gap: 0.875rem; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border-hairline); }
+    .sector-hub-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.35rem; margin-bottom: 2rem; }
+    .sector-card {
+      background-color: #ffffff; border: 1px solid var(--border-hairline); border-radius: var(--radius-md);
+      padding: 1.5rem; box-shadow: var(--shadow-subtle); display: flex; flex-direction: column; justify-content: space-between; gap: 1rem;
+      border-top: 3px solid var(--accent-pine);
+    }
+    .sector-card__meta { font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-muted); }
+    .sector-card__counts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; font-size: 0.82rem; color: var(--ink-secondary); }
+    .sector-nav-bar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;
+      margin-bottom: 1.5rem; padding: 1rem 1.25rem; background: #ffffff;
+      border: 1px solid var(--border-hairline); border-radius: var(--radius-md);
+    }
     @media (max-width: 1024px) {
       .status-grid { grid-template-columns: repeat(2, 1fr); }
-      .admin-panels { grid-template-columns: 1fr; }
+      .admin-panels, .sector-hub-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -106,149 +119,315 @@
           <div id="admin-pg-badge" class="badge-tag">Checking PostgreSQL...</div>
         </div>
 
-        <section class="status-grid" aria-label="System Metrics">
-          <div class="stat-card">
-            <div class="stat-card__label">Database Engine</div>
-            <div class="stat-card__val" id="stat-engine">—</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card__label">Active Divisions</div>
-            <div class="stat-card__val" id="stat-divisions">—</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card__label">Logged Inquiries</div>
-            <div class="stat-card__val" id="stat-inquiries">—</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card__label">Telemetry Readings</div>
-            <div class="stat-card__val" id="stat-telemetry">—</div>
-          </div>
-        </section>
+        <div id="admin-overview-view">
+          <section class="status-grid" aria-label="System Metrics">
+            <div class="stat-card">
+              <div class="stat-card__label">Database Engine</div>
+              <div class="stat-card__val" id="stat-engine">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card__label">Active Divisions</div>
+              <div class="stat-card__val" id="stat-divisions">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card__label">Logged Inquiries</div>
+              <div class="stat-card__val" id="stat-inquiries">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card__label">Telemetry Readings</div>
+              <div class="stat-card__val" id="stat-telemetry">—</div>
+            </div>
+          </section>
 
-        <div class="admin-panels">
-          <section class="panel-box" aria-labelledby="inquiries-heading">
+          <section aria-labelledby="sectors-hub-heading" style="margin-bottom: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+              <h2 style="font-size: 1.35rem;" id="sectors-hub-heading">Sector Database Workspaces</h2>
+              <span class="sector-card__meta">Select a sector to enter its isolated database resources</span>
+            </div>
+            <div class="sector-hub-grid" id="sector-hub-grid">
+              <div class="sector-card" data-sector-card="agriculture">
+                <div>
+                  <div class="sector-card__meta">DIVISION: AGRICULTURE // FARMSENSE</div>
+                  <h3 style="font-size: 1.35rem; margin-top: 0.3rem;">farmS</h3>
+                  <p style="font-size: 0.85rem; color: var(--ink-secondary); margin-top: 0.35rem;">
+                    Farms, GPS observations, historical soil/yield records, satellite imagery, users, inquiries &amp; telemetry.
+                  </p>
+                </div>
+                <div class="sector-card__counts" id="hub-counts-agriculture">Loading sector counts...</div>
+                <button type="button" class="btn btn--primary" data-enter-sector="agriculture">Enter farmS Data &rarr;</button>
+              </div>
+
+              <div class="sector-card" data-sector-card="mining">
+                <div>
+                  <div class="sector-card__meta">DIVISION: MINING // VMINES</div>
+                  <h3 style="font-size: 1.35rem; margin-top: 0.3rem;">Vmines</h3>
+                  <p style="font-size: 0.85rem; color: var(--ink-secondary); margin-top: 0.35rem;">
+                    Conveyor XRF &amp; slope radar telemetry, mining deployments, registered users &amp; inquiries.
+                  </p>
+                </div>
+                <div class="sector-card__counts" id="hub-counts-mining">Loading sector counts...</div>
+                <button type="button" class="btn btn--primary" data-enter-sector="mining">Enter Vmines Data &rarr;</button>
+              </div>
+
+              <div class="sector-card" data-sector-card="biotech">
+                <div>
+                  <div class="sector-card__meta">DIVISION: BIOTECH // BIOTX</div>
+                  <h3 style="font-size: 1.35rem; margin-top: 0.3rem;">Biotx</h3>
+                  <p style="font-size: 0.85rem; color: var(--ink-secondary); margin-top: 0.35rem;">
+                    Microbial fermentation &amp; bio-inoculant telemetry, deployments, registered users &amp; inquiries.
+                  </p>
+                </div>
+                <div class="sector-card__counts" id="hub-counts-biotech">Loading sector counts...</div>
+                <button type="button" class="btn btn--primary" data-enter-sector="biotech">Enter Biotx Data &rarr;</button>
+              </div>
+
+              <div class="sector-card" data-sector-card="aiml">
+                <div>
+                  <div class="sector-card__meta">DIVISION: AI/ML // TECHX</div>
+                  <h3 style="font-size: 1.35rem; margin-top: 0.3rem;">techx</h3>
+                  <p style="font-size: 0.85rem; color: var(--ink-secondary); margin-top: 0.35rem;">
+                    Edge AI &amp; sovereign compute telemetry, deployments, registered users &amp; inquiries.
+                  </p>
+                </div>
+                <div class="sector-card__counts" id="hub-counts-aiml">Loading sector counts...</div>
+                <button type="button" class="btn btn--primary" data-enter-sector="aiml">Enter techx Data &rarr;</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Dedicated Single-Sector Database Workspace -->
+        <div id="admin-sector-view" style="display: none;">
+          <div class="sector-nav-bar">
+            <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+              <button type="button" class="btn btn--secondary" id="back-to-sectors-btn">&larr; All Sectors</button>
+              <div>
+                <div class="sector-card__meta" id="sec-view-eyebrow">SECTOR DATABASE</div>
+                <h2 style="font-size: 1.45rem; margin-top: 0.1rem;" id="sec-view-title">Sector</h2>
+              </div>
+            </div>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;" id="sec-quick-switch">
+              <button type="button" class="btn-sm" data-enter-sector="agriculture">farmS</button>
+              <button type="button" class="btn-sm" data-enter-sector="mining">Vmines</button>
+              <button type="button" class="btn-sm" data-enter-sector="biotech">Biotx</button>
+              <button type="button" class="btn-sm" data-enter-sector="aiml">techx</button>
+            </div>
+          </div>
+
+          <section class="panel-box" id="sec-division-meta" style="margin-bottom: 1.5rem;">
+            <div class="panel-box__head" style="margin-bottom: 0.75rem;">
+              <h3 style="font-size: 1.1rem;" id="sec-sys-name">System</h3>
+              <span class="badge-tag" id="sec-sys-status">—</span>
+            </div>
+            <p style="font-size: 0.88rem; color: var(--ink-secondary);" id="sec-sys-desc">—</p>
+            <div style="display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 0.75rem; font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-muted);" id="sec-sys-kpis"></div>
+          </section>
+
+          <div class="admin-panels">
+            <section class="panel-box">
+              <div class="panel-box__head">
+                <h3 style="font-size: 1.15rem;">Sector Inquiries</h3>
+                <span class="badge-tag" id="sec-inq-badge">0 Inquiries</span>
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Contact</th>
+                      <th>Message</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sec-inquiries-tbody">
+                    <tr><td colspan="4">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel-box">
+              <div class="panel-box__head">
+                <h3 style="font-size: 1.15rem;">Sector Telemetry</h3>
+                <span class="badge-tag" id="sec-tel-badge">0 Readings</span>
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Node</th>
+                      <th>Metric</th>
+                      <th>Value</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sec-telemetry-tbody">
+                    <tr><td colspan="3">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <form class="telemetry-form" id="sec-telemetry-form">
+                <div class="eyebrow">Log Reading to This Sector</div>
+                <input type="hidden" id="sec-tel-division" value="agriculture" />
+                <div class="form-field">
+                  <label for="sec-tel-node">Node ID</label>
+                  <input type="text" id="sec-tel-node" placeholder="NODE-01" required />
+                </div>
+                <div class="form-row">
+                  <div class="form-field">
+                    <label for="sec-tel-metric">Metric</label>
+                    <input type="text" id="sec-tel-metric" placeholder="METRIC_NAME" required />
+                  </div>
+                  <div class="form-field">
+                    <label for="sec-tel-value">Value</label>
+                    <input type="text" id="sec-tel-value" placeholder="98.4%" required />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn--primary">Push to PostgreSQL</button>
+              </form>
+            </section>
+          </div>
+
+          <section class="panel-box" style="margin-top: 1.5rem;">
             <div class="panel-box__head">
-              <h2 style="font-size: 1.25rem;" id="inquiries-heading">Partnership Inquiries</h2>
-              <select id="filter-division" aria-label="Filter inquiries by division" style="padding: 0.4rem 0.65rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-primary); font-size: 0.85rem;">
-                <option value="ALL">All Sectors</option>
-                <option value="farmS">farmS</option>
-                <option value="Vmines">Vmines</option>
-                <option value="techx">techx</option>
-                <option value="Biotx">Biotx</option>
-              </select>
+              <h3 style="font-size: 1.15rem;">Registered Sector Users</h3>
+              <span class="badge-tag" id="sec-users-badge">0 Users</span>
             </div>
             <div style="overflow-x: auto;">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th>ID</th>
-                    <th>Contact</th>
-                    <th>Sector</th>
-                    <th>Message</th>
-                    <th>Action</th>
+                    <th>User</th>
+                    <th>Location</th>
+                    <th>Verifiable ID</th>
+                    <th>Services</th>
                   </tr>
                 </thead>
-                <tbody id="inquiries-tbody">
-                  <tr><td colspan="5">Loading inquiries...</td></tr>
+                <tbody id="sec-users-tbody">
+                  <tr><td colspan="5">Loading...</td></tr>
                 </tbody>
               </table>
             </div>
           </section>
 
-          <section class="panel-box" aria-labelledby="telemetry-heading">
+          <section class="panel-box" style="margin-top: 1.5rem;">
             <div class="panel-box__head">
-              <h2 style="font-size: 1.25rem;" id="telemetry-heading">Field Telemetry</h2>
+              <h3 style="font-size: 1.15rem;">Sector Deployments</h3>
+              <span class="badge-tag" id="sec-dep-badge">0 Deployments</span>
             </div>
             <div style="overflow-x: auto;">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Node</th>
-                    <th>Metric</th>
-                    <th>Value</th>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Summary</th>
+                    <th>Outcome</th>
                   </tr>
                 </thead>
-                <tbody id="telemetry-tbody">
-                  <tr><td colspan="3">Loading telemetry...</td></tr>
+                <tbody id="sec-deployments-tbody">
+                  <tr><td colspan="4">Loading...</td></tr>
                 </tbody>
               </table>
             </div>
-
-            <form class="telemetry-form" id="telemetry-form">
-              <div class="eyebrow">Log New Reading</div>
-              <div class="form-field">
-                <label for="tel-node">Node ID</label>
-                <input type="text" id="tel-node" placeholder="FS-09" required />
-              </div>
-              <div class="form-field">
-                <label for="tel-division">Division</label>
-                <select id="tel-division">
-                  <option value="agriculture">agriculture (farmS)</option>
-                  <option value="mining">mining (Vmines)</option>
-                  <option value="aiml">aiml (techx)</option>
-                  <option value="biotech">biotech (Biotx)</option>
-                </select>
-              </div>
-              <div class="form-row">
-                <div class="form-field">
-                  <label for="tel-metric">Metric</label>
-                  <input type="text" id="tel-metric" placeholder="SOIL_MOISTURE" required />
-                </div>
-                <div class="form-field">
-                  <label for="tel-value">Value</label>
-                  <input type="text" id="tel-value" placeholder="41.8%" required />
-                </div>
-              </div>
-              <button type="submit" class="btn btn--primary" id="tel-submit-btn">Push to PostgreSQL</button>
-            </form>
           </section>
+
+          <!-- farmS-Exclusive Database Resources -->
+          <div id="sec-farms-resources" style="display: none;">
+            <section class="panel-box" style="margin-top: 1.5rem;">
+              <div class="panel-box__head">
+                <h3 style="font-size: 1.15rem;">Registered Farms (farmS Walk-Around GPS)</h3>
+                <span class="badge-tag" id="sec-farms-badge">0 Farms</span>
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Farmer</th>
+                      <th>Farm &amp; Crop</th>
+                      <th>Area &amp; GPS Points</th>
+                      <th>Plan Tier</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sec-farms-tbody">
+                    <tr><td colspan="5">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel-box" style="margin-top: 1.5rem;">
+              <div class="panel-box__head">
+                <h3 style="font-size: 1.15rem;">Field Observations (farm_observations)</h3>
+                <span class="badge-tag" id="sec-obs-badge">0 Observations</span>
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Farm</th>
+                      <th>Observation</th>
+                      <th>Type &amp; Severity</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sec-obs-tbody">
+                    <tr><td colspan="5">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel-box" style="margin-top: 1.5rem;">
+              <div class="panel-box__head">
+                <h3 style="font-size: 1.15rem;">Historical Field Records (field_historical_records)</h3>
+                <span class="badge-tag" id="sec-hist-badge">0 Records</span>
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Region</th>
+                      <th>Season</th>
+                      <th>Crop</th>
+                      <th>Moisture / Temp / Rain</th>
+                      <th>NPK &amp; NDVI</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sec-hist-tbody">
+                    <tr><td colspan="5">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel-box" style="margin-top: 1.5rem;">
+              <div class="panel-box__head">
+                <h3 style="font-size: 1.15rem;">Satellite Imagery History (satellite_imagery_history)</h3>
+                <span class="badge-tag" id="sec-sat-badge">0 Passes</span>
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Region</th>
+                      <th>Season / Date</th>
+                      <th>Crop Cultivated</th>
+                      <th>NDVI / NDRE / NDWI</th>
+                      <th>Health Label</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sec-sat-tbody">
+                    <tr><td colspan="5">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         </div>
-
-        <section class="panel-box" style="margin-top: 1.5rem;" aria-labelledby="farms-heading">
-          <div class="panel-box__head">
-            <h2 style="font-size: 1.25rem;" id="farms-heading">Registered Farms (farmS Walk-Around GPS)</h2>
-            <span class="badge-tag" id="stat-farms-badge">0 Farms</span>
-          </div>
-          <div style="overflow-x: auto;">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Farmer</th>
-                  <th>Farm &amp; Crop</th>
-                  <th>Area &amp; GPS Points</th>
-                  <th>Plan Tier</th>
-                </tr>
-              </thead>
-              <tbody id="farms-tbody">
-                <tr><td colspan="5">Loading registered farms...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="panel-box" style="margin-top: 1.5rem;" aria-labelledby="users-heading">
-          <div class="panel-box__head">
-            <h2 style="font-size: 1.25rem;" id="users-heading">Registered Users &amp; Selected Services</h2>
-            <span class="badge-tag" id="stat-users-badge">0 Users</span>
-          </div>
-          <div style="overflow-x: auto;">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>User</th>
-                  <th>Location</th>
-                  <th>Verifiable ID</th>
-                  <th>Services</th>
-                </tr>
-              </thead>
-              <tbody id="users-tbody">
-                <tr><td colspan="5">Loading registered users...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
       </div>
     </div>
   </main>

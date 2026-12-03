@@ -362,6 +362,100 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
+        if (req.method === 'GET' && /^\/api\/admin\/sectors\/[a-zA-Z0-9_-]+$/.test(url.pathname)) {
+          const rawSector = url.pathname.split('/')[4];
+          const sectorMap = {
+            agriculture: { slug: 'agriculture', name: 'farmS' },
+            farms: { slug: 'agriculture', name: 'farmS' },
+            mining: { slug: 'mining', name: 'Vmines' },
+            vmines: { slug: 'mining', name: 'Vmines' },
+            biotech: { slug: 'biotech', name: 'Biotx' },
+            biotx: { slug: 'biotech', name: 'Biotx' },
+            aiml: { slug: 'aiml', name: 'techx' },
+            techx: { slug: 'aiml', name: 'techx' },
+          };
+          const target = sectorMap[rawSector.toLowerCase()];
+          if (!target) {
+            sendJson(res, 404, { error: 'Unknown sector.' }, secHeaders);
+            return;
+          }
+
+          const [divRes, usersRes, inqRes, telRes, depRes] = await Promise.all([
+            pool.query('SELECT * FROM divisions WHERE slug = $1', [target.slug]),
+            pool.query(
+              'SELECT * FROM users WHERE selected_services @> $1::jsonb ORDER BY id DESC LIMIT 100',
+              [JSON.stringify([target.name])]
+            ),
+            pool.query(
+              'SELECT * FROM inquiries WHERE LOWER(division) = LOWER($1) ORDER BY id DESC LIMIT 100',
+              [target.name]
+            ),
+            pool.query(
+              'SELECT * FROM telemetry_logs WHERE division = $1 ORDER BY id DESC LIMIT 50',
+              [target.slug]
+            ),
+            pool.query(
+              'SELECT * FROM deployments WHERE division_slug = $1 OR LOWER(sector) = LOWER($2) ORDER BY id ASC',
+              [target.slug, target.name]
+            ),
+          ]);
+
+          let farms = [];
+          let observations = [];
+          let historical_records = [];
+          let satellite_imagery = [];
+
+          if (target.slug === 'agriculture') {
+            const [farmsRes, obsRes, histRes, satRes] = await Promise.all([
+              pool.query('SELECT * FROM farms ORDER BY id DESC LIMIT 100'),
+              pool.query(
+                `SELECT o.*, f.farm_name
+                 FROM farm_observations o
+                 LEFT JOIN farms f ON f.id = o.farm_id
+                 ORDER BY o.status ASC, o.id DESC LIMIT 100`
+              ),
+              pool.query('SELECT * FROM field_historical_records ORDER BY id ASC LIMIT 100'),
+              pool.query('SELECT * FROM satellite_imagery_history ORDER BY captured_at DESC LIMIT 100'),
+            ]);
+            farms = farmsRes.rows;
+            observations = obsRes.rows;
+            historical_records = histRes.rows;
+            satellite_imagery = satRes.rows;
+          }
+
+          sendJson(
+            res,
+            200,
+            {
+              sector: {
+                name: target.name,
+                slug: target.slug,
+                division: divRes.rows[0] || null,
+              },
+              counts: {
+                users: usersRes.rows.length,
+                inquiries: inqRes.rows.length,
+                telemetry_logs: telRes.rows.length,
+                deployments: depRes.rows.length,
+                farms: farms.length,
+                observations: observations.length,
+                historical_records: historical_records.length,
+                satellite_imagery: satellite_imagery.length,
+              },
+              users: usersRes.rows,
+              inquiries: inqRes.rows,
+              telemetry_logs: telRes.rows,
+              deployments: depRes.rows,
+              farms,
+              observations,
+              historical_records,
+              satellite_imagery,
+            },
+            secHeaders
+          );
+          return;
+        }
+
         if (req.method === 'GET' && url.pathname === '/api/admin/telemetry') {
           const { rows } = await pool.query('SELECT * FROM telemetry_logs ORDER BY id DESC LIMIT 20');
           sendJson(res, 200, { logs: rows }, secHeaders);
