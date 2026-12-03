@@ -164,7 +164,7 @@ test('generateAIRecommendations produces prioritized actions and next-cycle crop
   assert.equal(rec.priority_level, 'high');
   assert.ok(rec.recommended_actions.length >= 3);
   assert.equal(rec.recommended_actions[0].priority, 'high');
-  assert.ok(rec.recommended_actions.some((a) => a.category === 'Irrigation'));
+  assert.ok(rec.recommended_actions.some((a) => a.category === 'Water Stress Correction' || a.category === 'Irrigation'));
   assert.ok(rec.recommended_actions.some((a) => a.category === 'Soil Fertility & Biotx'));
   assert.ok(rec.recommended_actions.some((a) => a.category === 'Crop Rotation'));
   assert.equal(rec.next_cycle_crop_recommendations.length, 3);
@@ -277,4 +277,59 @@ test('AI recommendation engine decides fertilizer application and maps attention
   );
   assert.equal(healthyRec.fertilizer_decision.apply_fertilizer, false);
   assert.equal(healthyRec.fertilizer_decision.urgency, 'hold');
+});
+
+test('AI recommendation engine corrects waterlogging and water stress using global best practices and economic methods', () => {
+  const waterlogged = predictAndInterpretFarmHealth(
+    [
+      {
+        lat: 11.98,
+        lng: 8.52,
+        season: '2025 Wet',
+        crop_cultivated: 'Maize',
+        ndvi: 0.55,
+        ndre: 0.38,
+        ndwi: 0.48,
+        health_label: 'Saturated Root Zone',
+        captured_at: '2025-08-15T10:00:00Z',
+      },
+    ],
+    { temperature_c: 26, humidity_pct: 88, rain_probability_pct: 80, soil_moisture_pct: 78 },
+    KANO_POLYGON,
+    'Maize'
+  );
+
+  const wlPlan = waterlogged.ai_recommendations.water_management_plan;
+  assert.equal(wlPlan.condition, 'waterlogging');
+  assert.equal(wlPlan.severity, 'high');
+  assert.ok(wlPlan.economic_correction_methods.some((m) => /furrow|trench|hoe/i.test(m)));
+  assert.ok(wlPlan.global_best_practices.some((g) => /slope|drainage|compaction/i.test(g)));
+  assert.equal(waterlogged.ai_recommendations.fertilizer_decision.apply_fertilizer, false);
+  assert.ok(waterlogged.ai_recommendations.attention_zones.some((z) => z.issue_type === 'waterlogging'));
+
+  const waterStressed = predictAndInterpretFarmHealth(
+    [
+      {
+        lat: 11.98,
+        lng: 8.52,
+        season: '2025 Dry',
+        crop_cultivated: 'Sorghum',
+        ndvi: 0.42,
+        ndre: 0.35,
+        ndwi: 0.08,
+        health_label: 'Moisture Deficit',
+        captured_at: '2025-03-10T10:00:00Z',
+      },
+    ],
+    { temperature_c: 37, humidity_pct: 24, rain_probability_pct: 10, soil_moisture_pct: 18 },
+    KANO_POLYGON,
+    'Sorghum'
+  );
+
+  const wsPlan = waterStressed.ai_recommendations.water_management_plan;
+  assert.equal(wsPlan.condition, 'water_stress');
+  assert.equal(wsPlan.severity, 'high');
+  assert.ok(wsPlan.economic_correction_methods.some((m) => /mulch|Zai|dusk/i.test(m)));
+  assert.ok(wsPlan.global_best_practices.some((g) => /Regulated Deficit|alternate-furrow/i.test(g)));
+  assert.ok(waterStressed.ai_recommendations.attention_zones.some((z) => z.issue_type === 'moisture'));
 });

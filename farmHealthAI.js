@@ -202,13 +202,84 @@ export function generateAIRecommendations(prediction, context = {}) {
   const humidity = Number(weather.humidity_pct ?? 58);
   const rainProb = Number(weather.rain_probability_pct ?? 40);
   const soilMoisture = Number(weather.soil_moisture_pct ?? 42);
+  const coords = Array.isArray(context.coordinates) ? context.coordinates : [];
+  const observations = Array.isArray(context.observations) ? context.observations : [];
+  const openObs = observations.filter((o) => o.status !== 'resolved');
+
+  const waterloggingObs = openObs.some((o) =>
+    /waterlog|flood|standing water|drainage|swamp|soggy|saturated/i.test(`${o.title} ${o.observation_type} ${o.notes}`)
+  );
+  const waterStressObs = openObs.some((o) =>
+    /moisture|drought|dry|water stress|wilt|irrigat/i.test(`${o.title} ${o.observation_type} ${o.notes}`)
+  );
+
+  const isWaterlogged =
+    waterloggingObs ||
+    soilMoisture >= 70 ||
+    (soilMoisture >= 62 && rainProb >= 60) ||
+    (spectral.ndwi >= 0.42 && rainProb >= 60);
+  const isWaterStressed =
+    !isWaterlogged && (waterStressObs || risks.drought_stress_pct >= 45 || spectral.ndwi < 0.2 || soilMoisture < 28);
+
+  let water_management_plan;
+  if (isWaterlogged) {
+    water_management_plan = {
+      condition: 'waterlogging',
+      severity: soilMoisture >= 75 || waterloggingObs ? 'high' : 'medium',
+      summary: `WATERLOGGING DETECTED — Excess soil moisture (${soilMoisture}%), NDWI ${spectral.ndwi}, rain probability ${rainProb}% threatens root oxygen.`,
+      economic_correction_methods: [
+        'Hand-dig shallow 15–20 cm surface drainage furrows/cut-off trenches with a hoe toward the lowest field edge (zero machinery cost).',
+        'Pull soil into raised ridges around standing-water pockets so roots sit above the water line.',
+        'Halt all irrigation and hold granular fertilizer until water drains (prevents costly nutrient leaching).',
+        'Once drained, apply a low-cost foliar urea/Biotx spray rather than soil-applied granules while roots recover.',
+      ],
+      global_best_practices: [
+        'Establish graded open-ditch / subsurface drainage channels (0.5–1% slope) to evacuate gravitational water within 24–48 hours.',
+        'Enforce zero-traffic on saturated soil to prevent subsoil compaction and pore-space collapse.',
+        'Scout for root-rot (Pythium/Phytophthora) and apply targeted bio-fungicide/Trichoderma after drainage.',
+        'Plan laser-leveling or cambered raised beds (and Rice/tolerant crop rotation) for low-lying zones next season.',
+      ],
+    };
+  } else if (isWaterStressed) {
+    const mm = Math.max(12, Math.round(32 - soilMoisture * 0.4));
+    water_management_plan = {
+      condition: 'water_stress',
+      severity: risks.drought_stress_pct >= 65 || soilMoisture < 22 ? 'high' : 'medium',
+      summary: `WATER STRESS DETECTED — Drought risk ${risks.drought_stress_pct}%, soil moisture ${soilMoisture}%, NDWI ${spectral.ndwi}, temp ${tempC}°C.`,
+      economic_correction_methods: [
+        'Spread dry grass, maize stover, or crop-residue mulch (5 cm thick) around plant bases to cut evaporation by 40–60% at near-zero cost.',
+        'Water only at dawn or dusk (~12–15 mm equivalent) and dig small Zai micro-basins / tied-ridges to trap every drop near roots.',
+        'Use low-cost bottle-drip or buried clay-pot (olla) irrigation on high-value or severely wilted rows.',
+        'Weed immediately so weeds do not steal scarce soil moisture.',
+      ],
+      global_best_practices: [
+        `Apply Regulated Deficit Irrigation (RDI): prioritize ${mm} mm targeted moisture during critical flowering/grain-fill stages.`,
+        'Use alternate-furrow irrigation or low-pressure drip lines to double water-use efficiency compared to flood irrigation.',
+        'Verify moisture at 10 cm root depth before each cycle and schedule around forecasted rainfall.',
+        'Apply potassium/seaweed or Biotx osmoprotectant foliar spray to improve stomatal water retention.',
+      ],
+    };
+  } else {
+    water_management_plan = {
+      condition: 'balanced',
+      severity: 'low',
+      summary: `BALANCED MOISTURE — Soil moisture (${soilMoisture}%), NDWI (${spectral.ndwi}), and drought risk (${risks.drought_stress_pct}%) are within healthy bounds.`,
+      economic_correction_methods: [
+        'Maintain light crop-residue mulch between rows to preserve moisture and suppress weeds.',
+        'Keep perimeter trenches clear ahead of heavy rainstorms.',
+      ],
+      global_best_practices: [
+        'Continue scheduled soil-moisture monitoring at 10 cm depth and adjust irrigation only when NDWI drops below 0.22.',
+      ],
+    };
+  }
 
   let overall_strategy = 'Sustain Optimal Vigor & Protect Yield';
   let priority_level = 'low';
-  if (score < 50) {
+  if (score < 50 || (isWaterlogged && water_management_plan.severity === 'high')) {
     overall_strategy = 'Emergency Stress Mitigation & Canopy Recovery';
     priority_level = 'high';
-  } else if (score < 68) {
+  } else if (score < 68 || isWaterlogged || isWaterStressed) {
     overall_strategy = 'Targeted Moisture & Nutrient Stabilization';
     priority_level = 'high';
   } else if (score < 82) {
@@ -218,25 +289,26 @@ export function generateAIRecommendations(prediction, context = {}) {
 
   const recommended_actions = [];
 
-  // 1. Water & Irrigation recommendation from drought risk + NDWI + rain forecast
-  if (risks.drought_stress_pct >= 45 || spectral.ndwi < 0.2) {
+  // 1. Waterlogging / Water Stress / Baseline Water Management
+  if (isWaterlogged) {
+    recommended_actions.push({
+      category: 'Waterlogging Correction',
+      priority: water_management_plan.severity,
+      title: 'Drain Standing Water & Prevent Root Hypoxia',
+      action:
+        'Economic: Hand-dig shallow 15–20 cm drainage furrows to the lowest outlet & pause granular fertilizer. Global Best Practice: Grade 0.5–1% slope channels, avoid heavy traffic on wet soil, and scout for root-rot.',
+      rationale: water_management_plan.summary,
+      timing_window: 'Immediate (within 12–24 hours)',
+    });
+  } else if (isWaterStressed) {
     const mm = Math.max(12, Math.round(32 - soilMoisture * 0.4));
     recommended_actions.push({
-      category: 'Irrigation',
-      priority: risks.drought_stress_pct >= 65 ? 'high' : 'medium',
-      title: 'Supplemental Moisture Recovery',
-      action: `Apply ${mm} mm drip or furrow irrigation during early morning/evening and add organic mulch.`,
-      rationale: `AI predicts ${risks.drought_stress_pct}% drought stress risk (NDWI ${spectral.ndwi}, rain probability ${rainProb}%, temp ${tempC}°C).`,
+      category: 'Water Stress Correction',
+      priority: water_management_plan.severity,
+      title: 'Conserve Soil Moisture & Targeted Irrigation',
+      action: `Economic: Apply 5 cm dry straw mulch, tie ridges, and water at dusk. Global Best Practice: Deliver ${mm} mm Regulated Deficit / alternate-furrow irrigation targeting the active root zone.`,
+      rationale: water_management_plan.summary,
       timing_window: 'Within 24–48 hours',
-    });
-  } else if (rainProb >= 65 && soilMoisture >= 55) {
-    recommended_actions.push({
-      category: 'Water Management',
-      priority: 'medium',
-      title: 'Pause Irrigation & Check Drainage',
-      action: 'Hold supplemental irrigation and clear field drainage furrows before heavy rainfall.',
-      rationale: `High rain probability (${rainProb}%) combined with ${soilMoisture}% soil moisture prevents waterlogging risk.`,
-      timing_window: 'Next 24 hours',
     });
   } else {
     recommended_actions.push({
@@ -374,16 +446,26 @@ export function generateAIRecommendations(prediction, context = {}) {
     .slice(0, 3);
 
   // 7. Explicit AI Fertilizer Application Decision
-  const coords = Array.isArray(context.coordinates) ? context.coordinates : [];
-  const observations = Array.isArray(context.observations) ? context.observations : [];
-  const nutrientObs = observations.some(
-    (o) => o.status !== 'resolved' && /nitrogen|nutrient|yellow|chlorosis|fertilizer/i.test(`${o.title} ${o.observation_type} ${o.notes}`)
+  const nutrientObs = openObs.some((o) =>
+    /nitrogen|nutrient|yellow|chlorosis|fertilizer/i.test(`${o.title} ${o.observation_type} ${o.notes}`)
   );
   const apply_fertilizer = risks.nutrient_stress_pct >= 35 || spectral.ndre < 0.48 || nutrientObs;
   const fertBlockedByDrought = risks.drought_stress_pct >= 65 && soilMoisture < 25;
 
   let fertilizer_decision;
-  if (apply_fertilizer && fertBlockedByDrought) {
+  if (isWaterlogged) {
+    fertilizer_decision = {
+      apply_fertilizer: false,
+      urgency: 'hold',
+      decision_summary: `DRAIN FIRST, HOLD GRANULAR FERTILIZER — Waterlogging (${soilMoisture}% moisture) will leach soil-applied NPK`,
+      easiest_method:
+        'Economic & Best Practice: Cut shallow drainage furrows first. Do NOT broadcast granular NPK into standing water; once drained, spray low-cost foliar urea/Biotx bio-booster for rapid root-free uptake.',
+      recommended_inputs: [
+        'Hold granular NPK/Urea until standing water clears (prevents leaching loss)',
+        'Post-drainage: Biotx Foliar Bio-Booster (1.5 L/ha) or 1% foliar urea micro-spray',
+      ],
+    };
+  } else if (apply_fertilizer && fertBlockedByDrought) {
     fertilizer_decision = {
       apply_fertilizer: true,
       urgency: 'scheduled',
@@ -429,7 +511,6 @@ export function generateAIRecommendations(prediction, context = {}) {
 
   // 8. Farm Regions Needing Attention (for Field Observation Navigator)
   const attention_zones = [];
-  const openObs = observations.filter((o) => o.status !== 'resolved');
 
   for (const obs of openObs) {
     const text = `${obs.title || ''} ${obs.observation_type || ''} ${obs.notes || ''}`.toLowerCase();
@@ -437,7 +518,16 @@ export function generateAIRecommendations(prediction, context = {}) {
     let easiest_effective_method = 'Walk to the marked GPS pin, inspect 10 surrounding plants, and log follow-up status.';
     let input_recommendations = ['Hand-roguing / spot-check', 'Biotx general plant tonic'];
 
-    if (/pest|borer|aphid|worm|insect|leaf|blight|fung/i.test(text)) {
+    if (/waterlog|flood|standing water|drainage|swamp|soggy|saturated/i.test(text)) {
+      issue_type = 'waterlogging';
+      easiest_effective_method =
+        'Economic: Dig a 15–20 cm shallow drainage trench with a hoe to the lowest edge & build raised soil ridges around plants. Best Practice: Grade 0.5–1% slope, avoid walking/machinery on saturated soil, and scout for root-rot.';
+      input_recommendations = [
+        'Hand hoe / spade for 15–20 cm surface drainage furrow (lowest cost)',
+        'Post-drainage Trichoderma / Biotx root-rot bio-protectant',
+        'Foliar bio-booster once standing water clears (no granular NPK while flooded)',
+      ];
+    } else if (/pest|borer|aphid|worm|insect|leaf|blight|fung/i.test(text)) {
       issue_type = 'pest';
       easiest_effective_method =
         'Spot-spray affected rows early morning using a knapsack sprayer, aiming under leaves and inside leaf whorls; remove heavily infested stems.';
@@ -449,10 +539,11 @@ export function generateAIRecommendations(prediction, context = {}) {
     } else if (/moisture|drought|dry|water|wilt|irrigat/i.test(text)) {
       issue_type = 'moisture';
       easiest_effective_method =
-        'Open shallow basin furrows around stressed plants, irrigate 12–15 mm at dusk, and spread dry grass/straw mulch to lock in moisture.';
+        'Economic: Dig small Zai micro-basins, water 12–15 mm at dusk, and cover with 5 cm dry straw mulch. Best Practice: Use alternate-furrow / Regulated Deficit Irrigation targeting 10 cm root depth.';
       input_recommendations = [
-        '12–15 mm targeted drip or watering-can irrigation',
-        'Dry straw / crop-residue mulch (5 cm layer)',
+        'Dry straw / maize-stover mulch (5 cm layer — cuts evaporation 40–60%)',
+        '12–15 mm targeted dusk irrigation (drip, bottle-drip, or watering can)',
+        'Biotx potassium/osmoprotectant foliar spray',
       ];
     } else if (/nitrogen|nutrient|yellow|chlorosis|fertiliz/i.test(text)) {
       issue_type = 'fertilizer';
@@ -482,7 +573,25 @@ export function generateAIRecommendations(prediction, context = {}) {
     const v1 = coords[Math.min(1, coords.length - 1)];
     const v2 = coords[Math.min(2, coords.length - 1)];
 
-    if (apply_fertilizer && !attention_zones.some((z) => z.issue_type === 'fertilizer')) {
+    if (isWaterlogged && !attention_zones.some((z) => z.issue_type === 'waterlogging')) {
+      attention_zones.push({
+        zone_id: 'ai-zone-waterlogging',
+        zone_name: 'AI Zone: Waterlogging & Drainage Risk',
+        issue_type: 'waterlogging',
+        severity: water_management_plan.severity,
+        lat: Number(((centroid.lat + Number(v1.lat)) / 2).toFixed(6)),
+        lng: Number(((centroid.lng + Number(v1.lng)) / 2).toFixed(6)),
+        data_evidence: `Soil Moisture ${soilMoisture}% · NDWI ${spectral.ndwi} · Rain ${rainProb}%`,
+        easiest_effective_method:
+          'Economic: Cut 15–20 cm surface drainage furrows toward field edge & ridge soil around roots. Best Practice: Grade 0.5–1% drainage slope and pause granular fertilizer until drained.',
+        input_recommendations: [
+          'Shallow hand-dug drainage channel (zero machinery cost)',
+          'Post-drainage Biotx foliar recovery + Trichoderma root-rot guard',
+        ],
+      });
+    }
+
+    if (apply_fertilizer && !isWaterlogged && !attention_zones.some((z) => z.issue_type === 'fertilizer')) {
       attention_zones.push({
         zone_id: 'ai-zone-fertilizer',
         zone_name: 'AI Zone: Chlorophyll & Nutrient Deficit',
@@ -496,20 +605,20 @@ export function generateAIRecommendations(prediction, context = {}) {
       });
     }
 
-    if ((risks.drought_stress_pct >= 45 || spectral.ndwi < 0.2) && !attention_zones.some((z) => z.issue_type === 'moisture')) {
+    if (isWaterStressed && !attention_zones.some((z) => z.issue_type === 'moisture')) {
       attention_zones.push({
         zone_id: 'ai-zone-moisture',
-        zone_name: 'AI Zone: Moisture / Heat Stress Pocket',
+        zone_name: 'AI Zone: Water Stress / Moisture Deficit Pocket',
         issue_type: 'moisture',
         severity: risks.drought_stress_pct >= 65 ? 'high' : 'medium',
         lat: Number(((centroid.lat + Number(v1.lat)) / 2).toFixed(6)),
         lng: Number(((centroid.lng + Number(v1.lng)) / 2).toFixed(6)),
         data_evidence: `NDWI ${spectral.ndwi} · Drought Stress ${risks.drought_stress_pct}% · Temp ${tempC}°C · Rain ${rainProb}%`,
         easiest_effective_method:
-          'Walk to this pocket, dig 5 cm to check soil dryness, apply 15 mm spot irrigation in the evening, and cover bare soil with dry mulch.',
+          'Economic: Spread 5 cm dry straw mulch & water 15 mm at dusk in micro-basins. Best Practice: Alternate-furrow / Regulated Deficit Irrigation at 10 cm root depth.',
         input_recommendations: [
-          '15 mm targeted spot irrigation (drip or watering can)',
-          'Dry grass / maize-stover mulch around root zone',
+          'Dry grass / maize-stover mulch (cuts evaporation 40–60%)',
+          '15 mm targeted spot irrigation (bottle-drip or watering can)',
         ],
       });
     }
@@ -536,6 +645,7 @@ export function generateAIRecommendations(prediction, context = {}) {
   return {
     overall_strategy,
     priority_level,
+    water_management_plan,
     fertilizer_decision,
     attention_zones,
     recommended_actions,

@@ -929,6 +929,7 @@ async function initFarmerHub() {
     });
     const strategyEl = document.getElementById('ai-rec-strategy');
     const fertEl = document.getElementById('ai-fert-decision');
+    const waterEl = document.getElementById('ai-water-plan');
     const zonesEl = document.getElementById('ai-attention-zones');
     const actionsEl = document.getElementById('ai-rec-actions');
     const cropsEl = document.getElementById('ai-rec-crops');
@@ -948,6 +949,33 @@ async function initFarmerHub() {
         </div>
         <div style="font-size: 0.82rem; color: var(--ink-primary); margin-top: 0.3rem;"><strong>Easiest Method:</strong> ${escapeHtml(fd.easiest_method)}</div>
         <div style="font-size: 0.78rem; color: var(--ink-secondary); margin-top: 0.25rem;"><strong>Recommended Inputs:</strong> ${(fd.recommended_inputs || []).map((i) => escapeHtml(i)).join(' · ')}</div>
+      `;
+    }
+    if (waterEl && rec?.water_management_plan) {
+      const wp = rec.water_management_plan;
+      const wColor = wp.condition === 'waterlogging' ? '#991B1B' : wp.condition === 'water_stress' ? '#B85D3B' : '#1B4332';
+      const wBg = wp.condition === 'waterlogging' ? 'rgba(153, 27, 27, 0.06)' : wp.condition === 'water_stress' ? 'rgba(184, 93, 59, 0.07)' : 'rgba(27, 67, 50, 0.04)';
+      waterEl.style.background = wBg;
+      waterEl.style.borderColor = wColor;
+      waterEl.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <strong style="font-size: 0.85rem; color: ${wColor};">${escapeHtml(wp.summary)}</strong>
+          <span style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: ${wColor}; text-transform: uppercase;">${escapeHtml(wp.condition.replace('_', ' '))} · ${escapeHtml(wp.severity)}</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.65rem; margin-top: 0.45rem;">
+          <div>
+            <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: #1B4332;">MOST ECONOMIC-WISE METHODS</div>
+            <ul style="margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.79rem; color: var(--ink-primary); line-height: 1.45;">
+              ${(wp.economic_correction_methods || []).map((m) => `<li>${escapeHtml(m)}</li>`).join('')}
+            </ul>
+          </div>
+          <div>
+            <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: #1B4332;">GLOBAL BEST PRACTICES</div>
+            <ul style="margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.79rem; color: var(--ink-secondary); line-height: 1.45;">
+              ${(wp.global_best_practices || []).map((g) => `<li>${escapeHtml(g)}</li>`).join('')}
+            </ul>
+          </div>
+        </div>
       `;
     }
     if (zonesEl) {
