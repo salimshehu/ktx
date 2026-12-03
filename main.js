@@ -317,6 +317,13 @@ function initUserRegistration(sectorApi) {
   const feedback = document.getElementById('user-reg-feedback');
   if (!form || !feedback) return;
 
+  const requestedService = new URLSearchParams(window.location.search).get('service');
+  if (requestedService && SERVICE_TO_WORKSPACE[requestedService]) {
+    form.querySelectorAll('input[name="selected_services"]').forEach((cb) => {
+      cb.checked = cb.value === requestedService;
+    });
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const full_name = form.full_name.value.trim();

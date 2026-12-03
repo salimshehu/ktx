@@ -1,4 +1,4 @@
-const CACHE_NAME = 'farms-offline-v7';
+const CACHE_NAME = 'farms-offline-v8';
 const APP_SHELL = [
   '/',
   '/index.html',
