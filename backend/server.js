@@ -329,6 +329,85 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
+        if (req.method === 'GET' && url.pathname === '/api/admin/summary') {
+          const [
+            usersCountRes,
+            farmsRes,
+            obsCountRes,
+            satCountRes,
+            histCountRes,
+            inqCountRes,
+            telCountRes,
+            depCountRes,
+            divCountRes,
+          ] = await Promise.all([
+            pool.query('SELECT COUNT(*)::int AS count FROM users'),
+            pool.query('SELECT id, area_hectares FROM farms ORDER BY id ASC'),
+            pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status != 'resolved')::int AS open_count FROM farm_observations"),
+            pool.query('SELECT COUNT(*)::int AS count FROM satellite_imagery_history'),
+            pool.query('SELECT COUNT(*)::int AS count FROM field_historical_records'),
+            pool.query('SELECT COUNT(*)::int AS count FROM inquiries'),
+            pool.query('SELECT COUNT(*)::int AS count FROM telemetry_logs'),
+            pool.query('SELECT COUNT(*)::int AS count FROM deployments'),
+            pool.query('SELECT COUNT(*)::int AS count FROM divisions'),
+          ]);
+
+          const farms = farmsRes.rows;
+          const total_farmland_hectares = Number(
+            farms.reduce((sum, f) => sum + Number(f.area_hectares || 0), 0).toFixed(2)
+          );
+
+          let accurate_predictions = 0;
+          let confidenceSum = 0;
+          let total_estimated_yield_tons = 0;
+
+          if (farms.length > 0) {
+            const evals = await Promise.all(
+              farms.map(async (f) => {
+                const [ai, rec] = await Promise.all([
+                  predictHealthForFarm(pool, f.id),
+                  recommendCropForFarm(pool, f.id),
+                ]);
+                return { ai, rec };
+              })
+            );
+            for (const { ai, rec } of evals) {
+              const conf = Number(rec?.confidence_score ?? 75);
+              confidenceSum += conf;
+              if (conf >= 70 && (ai?.predicted_health_score ?? 0) >= 50) {
+                accurate_predictions += 1;
+              }
+              total_estimated_yield_tons += Number(ai?.yield_detection?.estimated_total_tons || 0);
+            }
+          }
+
+          const prediction_accuracy_pct = farms.length ? Math.round(confidenceSum / farms.length) : 0;
+
+          sendJson(
+            res,
+            200,
+            {
+              total_users: usersCountRes.rows[0].count,
+              total_farms: farms.length,
+              total_farmland_hectares,
+              total_predictions: farms.length,
+              accurate_predictions,
+              prediction_accuracy_pct,
+              total_estimated_yield_tons: Number(total_estimated_yield_tons.toFixed(2)),
+              total_observations: obsCountRes.rows[0].total,
+              open_observations: obsCountRes.rows[0].open_count,
+              total_satellite_passes: satCountRes.rows[0].count,
+              total_historical_records: histCountRes.rows[0].count,
+              total_inquiries: inqCountRes.rows[0].count,
+              total_telemetry: telCountRes.rows[0].count,
+              total_deployments: depCountRes.rows[0].count,
+              total_divisions: divCountRes.rows[0].count,
+            },
+            secHeaders
+          );
+          return;
+        }
+
         if (req.method === 'GET' && url.pathname === '/api/admin/inquiries') {
           const { rows } = await pool.query('SELECT * FROM inquiries ORDER BY id DESC LIMIT 50');
           sendJson(res, 200, { inquiries: rows }, secHeaders);

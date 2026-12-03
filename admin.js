@@ -100,11 +100,9 @@ async function handleLogout() {
 async function loadDashboard() {
   try {
     const opts = { credentials: 'same-origin' };
-    const [healthRes, divRes, inqRes, telRes, agriRes, miningRes, bioRes, aimlRes] = await Promise.all([
+    const [healthRes, summaryRes, agriRes, miningRes, bioRes, aimlRes] = await Promise.all([
       fetch(`${API_BASE}/health`, opts),
-      fetch(`${API_BASE}/divisions`, opts),
-      fetch(`${API_BASE}/inquiries`, opts),
-      fetch(`${API_BASE}/telemetry`, opts),
+      fetch(`${API_BASE}/summary`, opts),
       fetch(`${API_BASE}/sectors/agriculture`, opts),
       fetch(`${API_BASE}/sectors/mining`, opts),
       fetch(`${API_BASE}/sectors/biotech`, opts),
@@ -117,15 +115,17 @@ async function loadDashboard() {
     }
 
     const health = await healthRes.json();
-    const divData = await divRes.json();
-    const inqData = await inqRes.json();
-    const telData = await telRes.json();
+    const summary = await summaryRes.json();
 
-    document.getElementById('admin-pg-badge').textContent = `${health.engine.toUpperCase()} // ${health.database}`;
-    document.getElementById('stat-engine').textContent = 'PostgreSQL 16';
-    document.getElementById('stat-divisions').textContent = (divData.divisions || []).length;
-    document.getElementById('stat-inquiries').textContent = (inqData.inquiries || []).length;
-    document.getElementById('stat-telemetry').textContent = (telData.logs || []).length;
+    document.getElementById('admin-pg-badge').textContent = `${health.engine.toUpperCase()} // ${health.database} · PG16`;
+    document.getElementById('stat-users').textContent = summary.total_users ?? 0;
+    document.getElementById('stat-farms').textContent = summary.total_farms ?? 0;
+    document.getElementById('stat-hectares').textContent = `${summary.total_farmland_hectares ?? 0} ha`;
+    document.getElementById('stat-predictions').textContent = `${summary.accurate_predictions ?? 0} / ${summary.total_predictions ?? 0} (${summary.prediction_accuracy_pct ?? 0}%)`;
+    document.getElementById('stat-yield').textContent = `${summary.total_estimated_yield_tons ?? 0} t`;
+    document.getElementById('stat-observations').textContent = `${summary.open_observations ?? 0} open / ${summary.total_observations ?? 0}`;
+    document.getElementById('stat-sat-records').textContent = `${summary.total_satellite_passes ?? 0} sat · ${summary.total_historical_records ?? 0} hist`;
+    document.getElementById('stat-ops').textContent = `${summary.total_inquiries ?? 0} inq · ${summary.total_telemetry ?? 0} tel`;
 
     const sectorPayloads = [
       ['agriculture', await agriRes.json()],
