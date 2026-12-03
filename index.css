@@ -329,18 +329,28 @@ h1, h2, h3, h4 {
   padding-left: 0.75rem;
 }
 
+.site-header nav {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
 .nav-links {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  justify-content: space-evenly;
+  gap: 1rem;
   list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .nav-links a {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.58rem 1.25rem;
+  justify-content: center;
+  padding: 0.58rem 1.4rem;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background-color: #ffffff;
@@ -355,15 +365,6 @@ h1, h2, h3, h4 {
   position: relative;
 }
 
-.nav-links a::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background-color: var(--accent-pine);
-  transition: background-color 200ms var(--ease-out), transform 200ms var(--ease-out);
-}
-
 .nav-links a:hover,
 .nav-links a:focus-visible {
   background-color: var(--accent-pine);
@@ -371,12 +372,6 @@ h1, h2, h3, h4 {
   color: #ffffff;
   transform: translateY(-2px);
   box-shadow: var(--shadow-card);
-}
-
-.nav-links a:hover::before,
-.nav-links a:focus-visible::before {
-  background-color: #95d5b2;
-  transform: scale(1.2);
 }
 
 .header-actions {
