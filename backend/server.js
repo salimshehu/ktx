@@ -10,6 +10,8 @@ import {
   ALL_ADMIN_PRIVILEGES,
   hashAdminPassword,
   verifyAdminPassword,
+  encryptSensitiveField,
+  maskIdNumber,
 } from './db.js';
 import { recommendCropForPolygon, recommendCropForFarm } from './cropAdvisor.js';
 import {
@@ -141,11 +143,63 @@ function verifySessionToken(token) {
   }
 }
 
+const rateBuckets = new Map();
+
+function getClientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.socket?.remoteAddress || 'unknown';
+}
+
+function checkRateLimit(bucketKey, maxHits, windowMs) {
+  const now = Date.now();
+  const entry = rateBuckets.get(bucketKey);
+  if (!entry || now > entry.resetAt) {
+    rateBuckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  entry.count += 1;
+  if (entry.count > maxHits) {
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+async function recordAuditLog(actor, action, targetType, targetId, details, req) {
+  try {
+    await pool.query(
+      `INSERT INTO admin_audit_logs (actor_username, action, target_type, target_id, details, ip_address)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
+      [
+        String(actor || 'system'),
+        String(action),
+        String(targetType || ''),
+        String(targetId || ''),
+        JSON.stringify(details || {}),
+        getClientIp(req),
+      ]
+    );
+  } catch {
+    // non-fatal audit write
+  }
+}
+
 function buildSecurityHeaders(hostType, req) {
   const headers = {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Content-Security-Policy': [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com",
+      "img-src 'self' data:",
+      "connect-src 'self'",
+      `frame-ancestors ${hostType === 'admin' ? "'none'" : "'self'"}`,
+    ].join('; '),
   };
+  if (isHttpsRequest(req)) {
+    headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+  }
   const origin = req.headers.origin;
 
   if (hostType === 'admin') {
@@ -164,7 +218,7 @@ function buildSecurityHeaders(hostType, req) {
     }
   }
 
-  headers['Access-Control-Allow-Methods'] = 'GET, POST, DELETE, OPTIONS';
+  headers['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, DELETE, OPTIONS';
   headers['Access-Control-Allow-Headers'] = 'Content-Type';
   return headers;
 }
@@ -191,18 +245,30 @@ async function sendStaticFile(res, relativePath, statusCode = 200, extraHeaders 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
+    let settled = false;
     req.on('data', (chunk) => {
+      if (settled) return;
       raw += chunk;
-      if (raw.length > 1e6) reject(new Error('Payload too large'));
+      if (raw.length > 1e6) {
+        settled = true;
+        req.destroy();
+        reject(new Error('Payload too large'));
+      }
     });
     req.on('end', () => {
+      if (settled) return;
+      settled = true;
       try {
         resolve(raw ? JSON.parse(raw) : {});
       } catch {
         reject(new Error('Invalid JSON'));
       }
     });
-    req.on('error', reject);
+    req.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
   });
 }
 
@@ -270,6 +336,18 @@ const server = http.createServer(async (req, res) => {
 
       // Admin Auth Endpoints
       if (req.method === 'POST' && url.pathname === '/api/admin/login') {
+        const ip = getClientIp(req);
+        const rl = checkRateLimit(`admin-login:${ip}`, 10, 15 * 60 * 1000);
+        if (!rl.allowed) {
+          sendJson(
+            res,
+            429,
+            { error: 'Too many login attempts. Try again later.' },
+            { ...secHeaders, 'Retry-After': String(rl.retryAfterSec) }
+          );
+          return;
+        }
+
         const body = await readJsonBody(req);
         const username = String(body.username || '').trim();
         const password = String(body.password || '');
@@ -282,13 +360,16 @@ const server = http.createServer(async (req, res) => {
         const valid = acct ? verifyAdminPassword(password, acct.password_hash) : false;
 
         if (!valid) {
+          await recordAuditLog(username || 'anonymous', 'login_failed', 'admin_session', username, {}, req);
           sendJson(res, 401, { error: 'Invalid admin credentials' }, secHeaders);
           return;
         }
 
         const token = signSessionToken(acct.username);
+        const secureAttr = isHttpsRequest(req) ? '; Secure' : '';
         // Host-only cookie: NO Domain= attribute, HttpOnly, SameSite=Strict
-        const cookie = `tx_admin_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/`;
+        const cookie = `tx_admin_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/${secureAttr}`;
+        await recordAuditLog(acct.username, 'login_success', 'admin_session', String(acct.id), { role: acct.role }, req);
         sendJson(
           res,
           200,
@@ -306,7 +387,8 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === 'POST' && url.pathname === '/api/admin/logout') {
-        const cookie = 'tx_admin_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0';
+        const secureAttr = isHttpsRequest(req) ? '; Secure' : '';
+        const cookie = `tx_admin_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secureAttr}`;
         sendJson(res, 200, { authenticated: false }, { ...secHeaders, 'Set-Cookie': cookie });
         return;
       }
@@ -408,6 +490,7 @@ const server = http.createServer(async (req, res) => {
                RETURNING id, username, full_name, role, assigned_function, privileges, is_active, created_by, created_at`,
               [username, fullName, hashAdminPassword(password), role, assignedFunction, JSON.stringify(privileges), adminAccount.username]
             );
+            await recordAuditLog(adminAccount.username, 'create_admin', 'admin_account', String(rows[0].id), { username, assignedFunction, privileges }, req);
             sendJson(res, 201, { admin: rows[0] }, secHeaders);
           } catch (e) {
             if (e.code === '23505') {
@@ -451,6 +534,7 @@ const server = http.createServer(async (req, res) => {
              RETURNING id, username, full_name, role, assigned_function, privileges, is_active, created_by, created_at`,
             [assignedFunction, JSON.stringify(privileges), isActive, passwordHash, targetId]
           );
+          await recordAuditLog(adminAccount.username, 'update_admin', 'admin_account', String(targetId), { assignedFunction, isActive, privileges }, req);
           sendJson(res, 200, { admin: rows[0] }, secHeaders);
           return;
         }
@@ -471,7 +555,20 @@ const server = http.createServer(async (req, res) => {
             return;
           }
           await pool.query('DELETE FROM admin_accounts WHERE id = $1', [targetId]);
+          await recordAuditLog(adminAccount.username, 'delete_admin', 'admin_account', String(targetId), { deletedUsername: existingRows[0].username }, req);
           sendJson(res, 200, { deleted: targetId }, secHeaders);
+          return;
+        }
+
+        if (req.method === 'GET' && url.pathname === '/api/admin/audit-logs') {
+          if (!hasPrivilege('manage_admins')) {
+            sendJson(res, 403, { error: 'Super Admin privilege (manage_admins) required.' }, secHeaders);
+            return;
+          }
+          const { rows } = await pool.query(
+            'SELECT * FROM admin_audit_logs ORDER BY id DESC LIMIT 50'
+          );
+          sendJson(res, 200, { logs: rows }, secHeaders);
           return;
         }
 
@@ -599,13 +696,14 @@ const server = http.createServer(async (req, res) => {
             sendJson(res, 404, { error: 'Inquiry not found.' }, secHeaders);
             return;
           }
+          await recordAuditLog(adminAccount.username, 'delete_inquiry', 'inquiry', String(id), {}, req);
           sendJson(res, 200, { deleted: id }, secHeaders);
           return;
         }
 
         if (req.method === 'GET' && url.pathname === '/api/admin/farms') {
           const { rows } = await pool.query('SELECT * FROM farms ORDER BY id DESC LIMIT 50');
-          sendJson(res, 200, { farms: rows }, secHeaders);
+          sendJson(res, 200, { farms: rows.map((f) => ({ ...f, id_number: maskIdNumber(f.id_number) })) }, secHeaders);
           return;
         }
 
@@ -669,9 +767,10 @@ const server = http.createServer(async (req, res) => {
 
               return {
                 ...u,
+                id_number: maskIdNumber(u.id_number),
                 total_user_hectares,
                 total_user_yield_tons,
-                farms: userFarms,
+                farms: userFarms.map((f) => ({ ...f, id_number: maskIdNumber(f.id_number) })),
                 observations: userObservations,
                 inquiries: userInquiries,
                 ai_reports: userAiReports,
@@ -801,7 +900,7 @@ const server = http.createServer(async (req, res) => {
               inquiries: inqRes.rows,
               telemetry_logs: telRes.rows,
               deployments: depRes.rows,
-              farms,
+              farms: farms.map((f) => ({ ...f, id_number: maskIdNumber(f.id_number) })),
               observations,
               historical_records,
               satellite_imagery,
@@ -838,6 +937,7 @@ const server = http.createServer(async (req, res) => {
              VALUES ($1, $2, $3, $4) RETURNING *`,
             [nodeId, division, metricName, metricValue]
           );
+          await recordAuditLog(adminAccount.username, 'push_telemetry', 'telemetry_log', String(rows[0].id), { nodeId, division, metricName }, req);
           sendJson(res, 201, rows[0], secHeaders);
           return;
         }
@@ -1009,14 +1109,21 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      const rl = checkRateLimit(`pub-reg:${getClientIp(req)}`, 30, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        sendJson(res, 429, { error: 'Too many registration requests.' }, { ...secHeaders, 'Retry-After': String(rl.retryAfterSec) });
+        return;
+      }
+
       const langInfo = detectNigerianLanguage(location);
       const preferredLanguage = body.preferred_language || 'en';
+      const encryptedId = encryptSensitiveField(idNumber);
 
       const { rows } = await pool.query(
         `INSERT INTO users (full_name, phone_number, email, location, id_type, id_number, id_verification_status, selected_services, hausa_dialect, preferred_language)
          VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7::jsonb, $8, $9)
          RETURNING id, full_name, phone_number, email, location, id_type, id_verification_status, selected_services, hausa_dialect, preferred_language, created_at`,
-        [fullName, phoneNumber, email, location, idType, idNumber, JSON.stringify(selectedServices), langInfo.dialect || '', preferredLanguage]
+        [fullName, phoneNumber, email, location, idType, encryptedId, JSON.stringify(selectedServices), langInfo.dialect || '', preferredLanguage]
       );
       sendJson(res, 201, { user: rows[0], language_detection: langInfo, status: 'registered' }, secHeaders);
       return;
@@ -1032,6 +1139,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/farms') {
+      const rl = checkRateLimit(`pub-farm:${getClientIp(req)}`, 30, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        sendJson(res, 429, { error: 'Too many farm registration requests.' }, { ...secHeaders, 'Retry-After': String(rl.retryAfterSec) });
+        return;
+      }
+
       const body = await readJsonBody(req);
       const farmerName = String(body.farmer_name || '').trim();
       const phoneNumber = String(body.phone_number || body.contact || '').trim();
@@ -1056,12 +1169,13 @@ const server = http.createServer(async (req, res) => {
 
       const langInfo = detectNigerianLanguage(location);
       const preferredLanguage = body.preferred_language || 'en';
+      const encryptedId = encryptSensitiveField(idNumber);
 
       const { rows } = await pool.query(
         `INSERT INTO farms (farmer_name, contact, phone_number, location, id_type, id_number, id_verification_status, farm_name, crop_type, plan_tier, coordinates, area_hectares, hausa_dialect, preferred_language)
          VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10::jsonb, $11, $12, $13)
          RETURNING id, farm_name, crop_type, plan_tier, location, id_type, id_verification_status, hausa_dialect, preferred_language, coordinates, area_hectares`,
-        [farmerName, phoneNumber, phoneNumber, location, idType, idNumber, farmName, cropType, planTier, JSON.stringify(coordinates), areaHectares, langInfo.dialect || '', preferredLanguage]
+        [farmerName, phoneNumber, phoneNumber, location, idType, encryptedId, farmName, cropType, planTier, JSON.stringify(coordinates), areaHectares, langInfo.dialect || '', preferredLanguage]
       );
       sendJson(res, 201, { farm: rows[0], language_detection: langInfo, status: 'registered' }, secHeaders);
       return;

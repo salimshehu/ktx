@@ -311,6 +311,29 @@
                 </tbody>
               </table>
             </div>
+
+            <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-hairline);">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                <h3 style="font-size: 1.05rem;">Security Audit Logs</h3>
+                <span class="badge-tag" id="stat-audit-badge">0 Events</span>
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Actor</th>
+                      <th>Action</th>
+                      <th>Target</th>
+                      <th>IP Address</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-logs-tbody">
+                    <tr><td colspan="5">Loading audit logs...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </section>
         </div>
 

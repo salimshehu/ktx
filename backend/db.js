@@ -6,9 +6,51 @@ const { Pool } = pg;
 export const DATABASE_URL =
   process.env.DATABASE_URL || 'postgresql://tx_user:tx_pass@localhost:5432/tx_limited';
 
+const USE_DB_SSL =
+  process.env.DATABASE_SSL === 'true' ||
+  (process.env.NODE_ENV === 'production' && process.env.DATABASE_SSL !== 'false');
+
 export const pool = new Pool({
   connectionString: DATABASE_URL,
+  ...(USE_DB_SSL ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } } : {}),
+  connectionTimeoutMillis: 5000,
 });
+
+function getPiiKey() {
+  const raw = process.env.PII_ENCRYPTION_KEY || process.env.SESSION_SECRET || 'tx-dev-session-secret-change-me';
+  return crypto.createHash('sha256').update(String(raw)).digest();
+}
+
+export function encryptSensitiveField(plaintext) {
+  const str = String(plaintext || '').trim();
+  if (!str) return '';
+  if (str.startsWith('enc:v1:')) return str;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getPiiKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(str, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc:v1:${iv.toString('base64url')}:${tag.toString('base64url')}:${encrypted.toString('base64url')}`;
+}
+
+export function decryptSensitiveField(value) {
+  const str = String(value || '');
+  if (!str.startsWith('enc:v1:')) return str;
+  try {
+    const [, , ivB64, tagB64, dataB64] = str.split(':');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', getPiiKey(), Buffer.from(ivB64, 'base64url'));
+    decipher.setAuthTag(Buffer.from(tagB64, 'base64url'));
+    return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64url')), decipher.final()]).toString('utf8');
+  } catch {
+    return '***';
+  }
+}
+
+export function maskIdNumber(value) {
+  const plain = decryptSensitiveField(value);
+  if (!plain) return '—';
+  if (plain.length <= 4) return '****';
+  return `${'*'.repeat(Math.max(4, plain.length - 4))}${plain.slice(-4)}`;
+}
 
 export const ALL_ADMIN_PRIVILEGES = [
   'view_overview',
@@ -167,6 +209,17 @@ export async function initDatabase() {
       privileges JSONB NOT NULL DEFAULT '[]'::jsonb,
       is_active BOOLEAN NOT NULL DEFAULT true,
       created_by TEXT NOT NULL DEFAULT 'system',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_audit_logs (
+      id SERIAL PRIMARY KEY,
+      actor_username TEXT NOT NULL,
+      action TEXT NOT NULL,
+      target_type TEXT NOT NULL DEFAULT '',
+      target_id TEXT NOT NULL DEFAULT '',
+      details JSONB NOT NULL DEFAULT '{}'::jsonb,
+      ip_address TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);

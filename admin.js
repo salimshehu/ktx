@@ -590,11 +590,42 @@ window.deleteInquiry = async function deleteInquiry(id) {
 };
 
 async function loadAdmins() {
-  const res = await fetch(`${API_BASE}/admins`, { credentials: 'same-origin' });
-  if (!res.ok) return;
-  const data = await res.json();
-  cachedAdmins = data.admins || [];
-  renderAdminsTable(cachedAdmins);
+  const [res, auditRes] = await Promise.all([
+    fetch(`${API_BASE}/admins`, { credentials: 'same-origin' }),
+    fetch(`${API_BASE}/audit-logs`, { credentials: 'same-origin' }),
+  ]);
+  if (res.ok) {
+    const data = await res.json();
+    cachedAdmins = data.admins || [];
+    renderAdminsTable(cachedAdmins);
+  }
+  if (auditRes.ok) {
+    const auditData = await auditRes.json();
+    renderAuditLogs(auditData.logs || []);
+  }
+}
+
+function renderAuditLogs(logs) {
+  const badge = document.getElementById('stat-audit-badge');
+  const tbody = document.getElementById('audit-logs-tbody');
+  if (badge) badge.textContent = `${logs.length} Events`;
+  if (!tbody) return;
+  if (!logs.length) {
+    tbody.innerHTML = '<tr><td colspan="5">No audit events recorded yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = logs
+    .map(
+      (l) => `
+      <tr>
+        <td><small>${escapeHtml(String(l.created_at).replace('T', ' ').slice(0, 19))}</small></td>
+        <td><strong>${escapeHtml(l.actor_username)}</strong></td>
+        <td><span class="badge-tag">${escapeHtml(l.action)}</span></td>
+        <td><small>${escapeHtml(l.target_type)}${l.target_id ? ` #${escapeHtml(l.target_id)}` : ''}</small></td>
+        <td><code>${escapeHtml(l.ip_address || '—')}</code></td>
+      </tr>`
+    )
+    .join('');
 }
 
 function renderAdminsTable(admins) {
