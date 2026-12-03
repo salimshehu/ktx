@@ -60,6 +60,8 @@ const MIME_TYPES = {
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml; charset=utf-8',
+  '.gif': 'image/gif',
 };
 
 function parseHostHeader(req) {
@@ -253,6 +255,10 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'GET' && url.pathname === '/admin.js') {
         await sendStaticFile(res, 'admin.js', 200, secHeaders);
+        return;
+      }
+      if (req.method === 'GET' && /^\/assets\/(ton618\.svg|ton618_sketch\.gif)$/.test(url.pathname)) {
+        await sendStaticFile(res, url.pathname.slice(1), 200, secHeaders);
         return;
       }
 
@@ -889,7 +895,7 @@ const server = http.createServer(async (req, res) => {
       await sendStaticFile(res, 'sw.js', 200, secHeaders);
       return;
     }
-    if (req.method === 'GET' && /^\/assets\/(farms|vmines|biotx|techx)\.jpg$/.test(url.pathname)) {
+    if (req.method === 'GET' && /^\/assets\/((farms|vmines|biotx|techx)\.jpg|ton618\.svg|ton618_sketch\.gif)$/.test(url.pathname)) {
       await sendStaticFile(res, url.pathname.slice(1), 200, secHeaders);
       return;
     }
