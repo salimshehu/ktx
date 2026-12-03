@@ -22,6 +22,12 @@ import {
 } from './farmHealthAI.js';
 import { detectNorthernHausa, detectNigerianLanguage } from '../hausaLocalization.js';
 import { getSatelliteBasemapCatalog, fetchSentinel2Scenes } from './satelliteImagery.js';
+import {
+  syncSatelliteAndCoEngines,
+  getSatelliteSyncStatus,
+  startSatelliteSyncScheduler,
+  DEFAULT_SYNC_INTERVAL_MS,
+} from './satelliteSync.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -1083,6 +1089,17 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/farms/satellite-sync-status') {
+      sendJson(res, 200, getSatelliteSyncStatus(), secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/farms/satellite-sync') {
+      const result = await syncSatelliteAndCoEngines(pool);
+      sendJson(res, 200, result, secHeaders);
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/farms/predict-health') {
       const body = await readJsonBody(req);
       const coordinates = Array.isArray(body.coordinates) ? body.coordinates : [];
@@ -1394,6 +1411,9 @@ const server = http.createServer(async (req, res) => {
 });
 
 await initDatabase();
+startSatelliteSyncScheduler(pool, {
+  intervalMs: Number(process.env.SAT_SYNC_INTERVAL_MS || DEFAULT_SYNC_INTERVAL_MS),
+});
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`TX Host-Routed Server running on port ${PORT}`);

@@ -696,7 +696,27 @@ async function initFarmerHub() {
     }
   }
 
-  btnSyncSentinel?.addEventListener('click', () => {
+  btnSyncSentinel?.addEventListener('click', async () => {
+    const origText = btnSyncSentinel.textContent;
+    btnSyncSentinel.disabled = true;
+    btnSyncSentinel.textContent = 'Syncing Cloud + Co-Engines...';
+    try {
+      const syncRes = await fetch(`${API_BASE}/farms/satellite-sync`, { method: 'POST' });
+      if (syncRes.ok) {
+        const syncData = await syncRes.json();
+        if (satMapMetaEl) {
+          satMapMetaEl.textContent = `Cloud-streamed (0 local image storage) · ${syncData.new_passes_ingested} new pass(es) · ${syncData.co_engines_updated} co-engine(s) updated`;
+        }
+        if (activeFarm?.id) {
+          await loadFarmInsights(activeFarm.id);
+        }
+      }
+    } catch {
+      // fallback to scene preview refresh
+    } finally {
+      btnSyncSentinel.disabled = false;
+      btnSyncSentinel.textContent = origText;
+    }
     const coords = activeFarm?.coordinates || [];
     const centroid = coords.length
       ? {

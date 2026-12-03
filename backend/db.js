@@ -238,6 +238,22 @@ export async function initDatabase() {
     ADD COLUMN IF NOT EXISTS id_verification_status TEXT NOT NULL DEFAULT 'pending',
     ADD COLUMN IF NOT EXISTS hausa_dialect TEXT NOT NULL DEFAULT '',
     ADD COLUMN IF NOT EXISTS preferred_language TEXT NOT NULL DEFAULT 'en';
+    ALTER TABLE satellite_imagery_history
+    ADD COLUMN IF NOT EXISTS scene_id TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS cloud_url TEXT NOT NULL DEFAULT '';
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS farm_coengine_snapshots (
+      farm_id INTEGER PRIMARY KEY REFERENCES farms(id) ON DELETE CASCADE,
+      scene_id TEXT NOT NULL DEFAULT '',
+      recommended_crop TEXT NOT NULL DEFAULT '',
+      health_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      predicted_ndvi_14d DOUBLE PRECISION NOT NULL DEFAULT 0,
+      estimated_yield_t_ha DOUBLE PRECISION NOT NULL DEFAULT 0,
+      snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 
   const { rows: farmCount } = await pool.query('SELECT COUNT(*)::int AS count FROM farms');
