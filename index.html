@@ -12,6 +12,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="index.css" />
 </head>
 <body>
@@ -345,6 +347,37 @@
                   <button type="button" class="btn btn--secondary" id="btn-obs-sim" style="padding: 0.6rem 1rem; font-size: 0.85rem;">Simulate Walk Step</button>
                   <button type="button" class="btn-sm" id="btn-obs-resolve">Mark Resolved</button>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hub-card" id="satellite-imagery-card" style="margin-top: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+              <div>
+                <span class="eyebrow" style="font-size: 0.7rem;">Free &amp; Highest-Resolution Orbital Feeds (0.3m–10m)</span>
+                <h2 style="font-size: 1.25rem; margin-top: 0.2rem;">Live Satellite Imagery &amp; Sentinel-2 Passes</h2>
+              </div>
+              <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                <select id="sat-layer-select" aria-label="Select satellite imagery layer" style="padding: 0.45rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-primary); font-size: 0.82rem;">
+                  <option value="esri-world-imagery">Esri World Imagery (0.3m–0.5m HD)</option>
+                  <option value="esri-clarity">Esri Clarity (0.3m Sharp Ortho)</option>
+                  <option value="sentinel2-cloudless">Copernicus Sentinel-2 Cloudless (10m)</option>
+                  <option value="osm-reference">OpenStreetMap Reference</option>
+                </select>
+                <button type="button" class="btn-sm" id="btn-sync-sentinel">Sync Sentinel-2 Pass</button>
+              </div>
+            </div>
+
+            <div id="sat-map-meta" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-secondary); margin-top: 0.6rem;">
+              Loading high-resolution satellite basemap...
+            </div>
+
+            <div id="sat-map" style="width: 100%; height: 360px; margin-top: 0.75rem; border-radius: 8px; border: 1px solid var(--border-hairline); overflow: hidden; background: #102018;"></div>
+
+            <div style="margin-top: 1rem;">
+              <div class="insight-tile__label" style="margin-bottom: 0.45rem;">Recent Copernicus Sentinel-2 L2A Passes (10m Multispectral · Element84 STAC)</div>
+              <div id="sat-scenes-strip" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.65rem;">
+                <div class="insight-tile" style="font-size: 0.82rem; color: var(--ink-secondary);">Select a farm to query latest cloud-free Sentinel-2 passes.</div>
               </div>
             </div>
           </div>

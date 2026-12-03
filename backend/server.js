@@ -21,6 +21,7 @@ import {
   recommendFromAIForFarm,
 } from './farmHealthAI.js';
 import { detectNorthernHausa, detectNigerianLanguage } from '../hausaLocalization.js';
+import { getSatelliteBasemapCatalog, fetchSentinel2Scenes } from './satelliteImagery.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -189,11 +190,11 @@ function buildSecurityHeaders(hostType, req) {
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Content-Security-Policy': [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "script-src 'self' 'unsafe-inline' https://unpkg.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
       "font-src 'self' https://fonts.gstatic.com",
-      "img-src 'self' data:",
-      "connect-src 'self'",
+      "img-src 'self' data: blob: https://server.arcgisonline.com https://clarity.maptiles.arcgis.com https://tiles.maps.eox.at https://tile.openstreetmap.org https://*.amazonaws.com",
+      "connect-src 'self' https://server.arcgisonline.com https://clarity.maptiles.arcgis.com https://tiles.maps.eox.at https://tile.openstreetmap.org",
       `frame-ancestors ${hostType === 'admin' ? "'none'" : "'self'"}`,
     ].join('; '),
   };
@@ -1051,6 +1052,34 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/farms/satellite-history') {
       const { rows } = await pool.query('SELECT * FROM satellite_imagery_history ORDER BY captured_at ASC');
       sendJson(res, 200, { records: rows }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/farms/satellite-sources') {
+      sendJson(res, 200, {
+        basemaps: getSatelliteBasemapCatalog(),
+        stac_provider: {
+          name: 'Element84 Earth Search',
+          collection: 'sentinel-2-l2a',
+          resolution: '10m multispectral',
+          free: true,
+          apiKeyRequired: false,
+        },
+      }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/farms/satellite-scenes') {
+      const lat = Number(url.searchParams.get('lat') ?? 11.98);
+      const lng = Number(url.searchParams.get('lng') ?? 8.52);
+      const cloudMax = Number(url.searchParams.get('cloudMax') ?? 35);
+      const limit = Number(url.searchParams.get('limit') ?? 6);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        sendJson(res, 400, { error: 'Valid numeric lat and lng query parameters are required.' }, secHeaders);
+        return;
+      }
+      const data = await fetchSentinel2Scenes({ lat, lng, cloudMax, limit });
+      sendJson(res, 200, data, secHeaders);
       return;
     }
 
