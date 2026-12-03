@@ -24,8 +24,13 @@ export async function predictHealthForFarm(pool, farmId, weatherOverride = null)
     soil_moisture_pct: Math.round(32 + seed * 24),
   };
 
-  const { rows: satRecords } = await pool.query('SELECT * FROM satellite_imagery_history ORDER BY captured_at ASC');
-  const prediction = predictAndInterpretFarmHealth(satRecords, weather, farm.coordinates, farm.crop_type);
+  const [{ rows: satRecords }, { rows: obsRows }] = await Promise.all([
+    pool.query('SELECT * FROM satellite_imagery_history ORDER BY captured_at ASC'),
+    pool.query('SELECT * FROM farm_observations WHERE farm_id = $1 ORDER BY status ASC, id DESC', [farmId]),
+  ]);
+  const prediction = predictAndInterpretFarmHealth(satRecords, weather, farm.coordinates, farm.crop_type, {
+    observations: obsRows,
+  });
 
   return {
     farm_id: farm.id,

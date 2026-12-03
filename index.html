@@ -450,7 +450,18 @@
                 <div class="insight-tile__label">AI Recommendation Engine</div>
                 <span id="ai-rec-strategy" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #1B4332;">—</span>
               </div>
-              <div id="ai-rec-actions" style="margin-top: 0.55rem; display: flex; flex-direction: column; gap: 0.55rem;"></div>
+
+              <div id="ai-fert-decision" style="margin-top: 0.65rem; padding: 0.65rem 0.75rem; border-radius: 4px; background: rgba(27, 67, 50, 0.06); border: 1px solid rgba(27, 67, 50, 0.16);">
+                <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; color: #1B4332;">FERTILIZER DECISION</div>
+                <div style="font-size: 0.86rem; color: var(--ink-primary); margin-top: 0.25rem;">Awaiting field telemetry...</div>
+              </div>
+
+              <div style="margin-top: 0.75rem;">
+                <div class="insight-tile__label" style="margin-bottom: 0.35rem;">Farm Regions Needing Attention (Navigate &amp; Control)</div>
+                <div id="ai-attention-zones" style="display: flex; flex-direction: column; gap: 0.55rem;"></div>
+              </div>
+
+              <div id="ai-rec-actions" style="margin-top: 0.65rem; display: flex; flex-direction: column; gap: 0.55rem;"></div>
               <div style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid rgba(27, 67, 50, 0.12);">
                 <div class="insight-tile__label" style="margin-bottom: 0.35rem;">Next-Cycle Crop Recommendations (AI-Ranked)</div>
                 <div id="ai-rec-crops" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.55rem;"></div>

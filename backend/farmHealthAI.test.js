@@ -216,3 +216,65 @@ test('recommendFromAIForPolygon and recommendFromAIForFarm return AI-driven reco
   const missing = await recommendFromAIForFarm(mockPool, 999);
   assert.equal(missing, null);
 });
+
+test('AI recommendation engine decides fertilizer application and maps attention zones with methods & inputs', () => {
+  const obs = [
+    {
+      id: 7,
+      title: 'Yellowing Leaves North Row',
+      observation_type: 'nutrient',
+      severity: 'high',
+      notes: 'Lower leaves pale yellow',
+      lat: 11.9815,
+      lng: 8.521,
+      status: 'open',
+    },
+  ];
+  const pred = predictAndInterpretFarmHealth(
+    [
+      {
+        lat: 11.98,
+        lng: 8.52,
+        season: '2025 Dry',
+        crop_cultivated: 'Maize',
+        ndvi: 0.45,
+        ndre: 0.29,
+        ndwi: 0.14,
+        health_label: 'Chlorophyll Deficit',
+        captured_at: '2025-03-01T10:00:00Z',
+      },
+    ],
+    { temperature_c: 31, humidity_pct: 60, rain_probability_pct: 45, soil_moisture_pct: 38 },
+    KANO_POLYGON,
+    'Maize',
+    { observations: obs }
+  );
+
+  const fert = pred.ai_recommendations.fertilizer_decision;
+  assert.equal(fert.apply_fertilizer, true);
+  assert.equal(fert.urgency, 'immediate');
+  assert.ok(fert.easiest_method.length > 15);
+  assert.ok(fert.recommended_inputs.length >= 2);
+
+  const zones = pred.ai_recommendations.attention_zones;
+  assert.ok(zones.length >= 1);
+  assert.equal(zones[0].obs_id, 7);
+  assert.equal(zones[0].issue_type, 'fertilizer');
+  assert.ok(typeof zones[0].lat === 'number' && typeof zones[0].lng === 'number');
+  assert.ok(zones[0].easiest_effective_method.length > 10);
+  assert.ok(zones[0].input_recommendations.length >= 1);
+
+  // Healthy field should hold fertilizer
+  const healthyRec = generateAIRecommendations(
+    {
+      predicted_health_score: 90,
+      projected_ndvi_14d: 0.81,
+      spectral_indices: { ndvi: 0.8, ndre: 0.58, ndwi: 0.35, trend_slope: 0.02 },
+      risk_probabilities: { drought_stress_pct: 15, nutrient_stress_pct: 18, pest_disease_pct: 12 },
+      previously_cultivated: [],
+    },
+    { weather: { temperature_c: 27, humidity_pct: 55, rain_probability_pct: 40, soil_moisture_pct: 48 }, currentCrop: 'Maize' }
+  );
+  assert.equal(healthyRec.fertilizer_decision.apply_fertilizer, false);
+  assert.equal(healthyRec.fertilizer_decision.urgency, 'hold');
+});

@@ -86,7 +86,8 @@ export function predictAndInterpretFarmHealth(
   satelliteRecords = [],
   weather = {},
   coordinates = [],
-  currentCrop = 'Maize'
+  currentCrop = 'Maize',
+  options = {}
 ) {
   const centroid = getPolygonCentroid(coordinates);
   const sat = analyzeSatelliteTimeSeries(satelliteRecords, centroid);
@@ -182,6 +183,8 @@ export function predictAndInterpretFarmHealth(
     ai_recommendations: generateAIRecommendations(basePrediction, {
       weather: { temperature_c: tempC, humidity_pct: humidity, rain_probability_pct: rainProb, soil_moisture_pct: soilMoisture },
       currentCrop,
+      coordinates,
+      observations: options.observations || [],
     }),
   };
 }
@@ -370,9 +373,171 @@ export function generateAIRecommendations(prediction, context = {}) {
     .sort((a, b) => b.suitability_score - a.suitability_score)
     .slice(0, 3);
 
+  // 7. Explicit AI Fertilizer Application Decision
+  const coords = Array.isArray(context.coordinates) ? context.coordinates : [];
+  const observations = Array.isArray(context.observations) ? context.observations : [];
+  const nutrientObs = observations.some(
+    (o) => o.status !== 'resolved' && /nitrogen|nutrient|yellow|chlorosis|fertilizer/i.test(`${o.title} ${o.observation_type} ${o.notes}`)
+  );
+  const apply_fertilizer = risks.nutrient_stress_pct >= 35 || spectral.ndre < 0.48 || nutrientObs;
+  const fertBlockedByDrought = risks.drought_stress_pct >= 65 && soilMoisture < 25;
+
+  let fertilizer_decision;
+  if (apply_fertilizer && fertBlockedByDrought) {
+    fertilizer_decision = {
+      apply_fertilizer: true,
+      urgency: 'scheduled',
+      decision_summary: `WATER FIRST, THEN APPLY FERTILIZER for ${currentCrop} (Nutrient risk ${risks.nutrient_stress_pct}%, Soil moisture ${soilMoisture}%)`,
+      easiest_method:
+        'Irrigate lightly (12–15 mm) first so roots can absorb nutrients, then side-dress fertilizer 5 cm from the plant base and cover with soil.',
+      recommended_inputs: [
+        'NPK 15-15-15 (35–50 kg/ha split band)',
+        'Biotx Rhizosphere Bio-Inoculant (2 L/ha root drench)',
+        'Organic compost / poultry manure mulch to retain moisture',
+      ],
+    };
+  } else if (apply_fertilizer) {
+    fertilizer_decision = {
+      apply_fertilizer: true,
+      urgency: risks.nutrient_stress_pct >= 55 || nutrientObs ? 'immediate' : 'scheduled',
+      decision_summary: `APPLY FERTILIZER NOW — Chlorophyll/Nutrient Deficit Detected (NDRE ${spectral.ndre}, Risk ${risks.nutrient_stress_pct}%)`,
+      easiest_method:
+        rainProb >= 40
+          ? 'Broadcast or side-dress 5 cm beside crop rows right before light rain; lightly rake into topsoil.'
+          : 'Dissolve or band-place 5 cm beside root zone during cool morning hours and water lightly so nutrients reach roots.',
+      recommended_inputs: [
+        currentCrop === 'Soybean' || currentCrop === 'Cowpea'
+          ? 'SSP (Single Super Phosphate, 30 kg/ha) + Biotx Legume Inoculant'
+          : 'NPK 15-15-15 or Urea 46% N (25–50 kg/ha split top-dress)',
+        'Biotx Foliar Bio-Booster (1.5 L/ha knapsack spray for fast green-up)',
+        'Well-cured compost / ash blend for potassium & pH buffering',
+      ],
+    };
+  } else {
+    fertilizer_decision = {
+      apply_fertilizer: false,
+      urgency: 'hold',
+      decision_summary: `HOLD FERTILIZER — Canopy Chlorophyll Healthy (NDRE ${spectral.ndre}, Nutrient risk ${risks.nutrient_stress_pct}%)`,
+      easiest_method:
+        'Skip synthetic top-dressing this week to save input cost; re-check NDRE after 14 days or at next growth stage.',
+      recommended_inputs: [
+        'No synthetic NPK needed right now',
+        'Optional: Biotx foliar micronutrient maintenance spray only if yellowing appears',
+      ],
+    };
+  }
+
+  // 8. Farm Regions Needing Attention (for Field Observation Navigator)
+  const attention_zones = [];
+  const openObs = observations.filter((o) => o.status !== 'resolved');
+
+  for (const obs of openObs) {
+    const text = `${obs.title || ''} ${obs.observation_type || ''} ${obs.notes || ''}`.toLowerCase();
+    let issue_type = 'general';
+    let easiest_effective_method = 'Walk to the marked GPS pin, inspect 10 surrounding plants, and log follow-up status.';
+    let input_recommendations = ['Hand-roguing / spot-check', 'Biotx general plant tonic'];
+
+    if (/pest|borer|aphid|worm|insect|leaf|blight|fung/i.test(text)) {
+      issue_type = 'pest';
+      easiest_effective_method =
+        'Spot-spray affected rows early morning using a knapsack sprayer, aiming under leaves and inside leaf whorls; remove heavily infested stems.';
+      input_recommendations = [
+        'Neem oil extract (Azadirachtin 30 ml per 15 L knapsack)',
+        'Biotx Bio-Control microbial spray',
+        'Wood-ash whorl dusting (easiest low-cost stem borer barrier)',
+      ];
+    } else if (/moisture|drought|dry|water|wilt|irrigat/i.test(text)) {
+      issue_type = 'moisture';
+      easiest_effective_method =
+        'Open shallow basin furrows around stressed plants, irrigate 12–15 mm at dusk, and spread dry grass/straw mulch to lock in moisture.';
+      input_recommendations = [
+        '12–15 mm targeted drip or watering-can irrigation',
+        'Dry straw / crop-residue mulch (5 cm layer)',
+      ];
+    } else if (/nitrogen|nutrient|yellow|chlorosis|fertiliz/i.test(text)) {
+      issue_type = 'fertilizer';
+      easiest_effective_method =
+        'Side-dress a bottle-cap measure (~10 g) per plant 5 cm from the stem and cover lightly with soil.';
+      input_recommendations = fertilizer_decision.recommended_inputs;
+    }
+
+    attention_zones.push({
+      zone_id: `obs-${obs.id}`,
+      obs_id: obs.id,
+      zone_name: obs.title || `Observation #${obs.id}`,
+      issue_type,
+      severity: obs.severity || 'medium',
+      lat: Number(obs.lat),
+      lng: Number(obs.lng),
+      data_evidence: obs.notes || `Field observation (${obs.observation_type || 'general'})`,
+      easiest_effective_method,
+      input_recommendations,
+    });
+  }
+
+  // Synthesize AI-detected problem sub-zones inside demarcated polygon when telemetry flags stress
+  if (coords.length >= 3) {
+    const centroid = getPolygonCentroid(coords);
+    const v0 = coords[0];
+    const v1 = coords[Math.min(1, coords.length - 1)];
+    const v2 = coords[Math.min(2, coords.length - 1)];
+
+    if (apply_fertilizer && !attention_zones.some((z) => z.issue_type === 'fertilizer')) {
+      attention_zones.push({
+        zone_id: 'ai-zone-fertilizer',
+        zone_name: 'AI Zone: Chlorophyll & Nutrient Deficit',
+        issue_type: 'fertilizer',
+        severity: risks.nutrient_stress_pct >= 55 ? 'high' : 'medium',
+        lat: Number(((centroid.lat + Number(v0.lat)) / 2).toFixed(6)),
+        lng: Number(((centroid.lng + Number(v0.lng)) / 2).toFixed(6)),
+        data_evidence: `NDRE ${spectral.ndre} · Nutrient Stress ${risks.nutrient_stress_pct}% · Projected 14d NDVI ${projectedNdvi}`,
+        easiest_effective_method: fertilizer_decision.easiest_method,
+        input_recommendations: fertilizer_decision.recommended_inputs,
+      });
+    }
+
+    if ((risks.drought_stress_pct >= 45 || spectral.ndwi < 0.2) && !attention_zones.some((z) => z.issue_type === 'moisture')) {
+      attention_zones.push({
+        zone_id: 'ai-zone-moisture',
+        zone_name: 'AI Zone: Moisture / Heat Stress Pocket',
+        issue_type: 'moisture',
+        severity: risks.drought_stress_pct >= 65 ? 'high' : 'medium',
+        lat: Number(((centroid.lat + Number(v1.lat)) / 2).toFixed(6)),
+        lng: Number(((centroid.lng + Number(v1.lng)) / 2).toFixed(6)),
+        data_evidence: `NDWI ${spectral.ndwi} · Drought Stress ${risks.drought_stress_pct}% · Temp ${tempC}°C · Rain ${rainProb}%`,
+        easiest_effective_method:
+          'Walk to this pocket, dig 5 cm to check soil dryness, apply 15 mm spot irrigation in the evening, and cover bare soil with dry mulch.',
+        input_recommendations: [
+          '15 mm targeted spot irrigation (drip or watering can)',
+          'Dry grass / maize-stover mulch around root zone',
+        ],
+      });
+    }
+
+    if ((risks.pest_disease_pct >= 40 || spectral.trend_slope < -0.02) && !attention_zones.some((z) => z.issue_type === 'pest')) {
+      attention_zones.push({
+        zone_id: 'ai-zone-pest',
+        zone_name: 'AI Zone: Canopy Decline / Pest Watch',
+        issue_type: 'pest',
+        severity: risks.pest_disease_pct >= 60 ? 'high' : 'medium',
+        lat: Number(((centroid.lat + Number(v2.lat)) / 2).toFixed(6)),
+        lng: Number(((centroid.lng + Number(v2.lng)) / 2).toFixed(6)),
+        data_evidence: `Pest Risk ${risks.pest_disease_pct}% · Humidity ${humidity}% · NDVI Trend ${spectral.trend_slope}`,
+        easiest_effective_method:
+          'Inspect 10 consecutive plants along the row for leaf holes or discoloration; spot-spray neem + soap solution early morning.',
+        input_recommendations: [
+          'Neem oil (30 ml) + mild soap (5 ml) per 15 L sprayer',
+          'Biotx Bio-Control foliar treatment',
+        ],
+      });
+    }
+  }
+
   return {
     overall_strategy,
     priority_level,
+    fertilizer_decision,
+    attention_zones,
     recommended_actions,
     next_cycle_crop_recommendations,
   };

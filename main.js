@@ -924,12 +924,65 @@ async function initFarmerHub() {
     const rec = ai.ai_recommendations || generateAIRecommendations(ai, {
       weather,
       currentCrop: activeFarm?.crop_type || 'Maize',
+      coordinates: activeFarm?.coordinates || [],
+      observations: activeObservations,
     });
     const strategyEl = document.getElementById('ai-rec-strategy');
+    const fertEl = document.getElementById('ai-fert-decision');
+    const zonesEl = document.getElementById('ai-attention-zones');
     const actionsEl = document.getElementById('ai-rec-actions');
     const cropsEl = document.getElementById('ai-rec-crops');
     if (strategyEl && rec) {
       strategyEl.textContent = `${rec.overall_strategy} (${String(rec.priority_level || 'medium').toUpperCase()} PRIORITY)`;
+    }
+    if (fertEl && rec?.fertilizer_decision) {
+      const fd = rec.fertilizer_decision;
+      const fertColor = fd.apply_fertilizer ? '#B85D3B' : '#1B4332';
+      const fertBg = fd.apply_fertilizer ? 'rgba(184, 93, 59, 0.08)' : 'rgba(27, 67, 50, 0.06)';
+      fertEl.style.background = fertBg;
+      fertEl.style.borderColor = fertColor;
+      fertEl.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <strong style="font-size: 0.86rem; color: ${fertColor};">${escapeHtml(fd.decision_summary)}</strong>
+          <span style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: ${fertColor}; text-transform: uppercase;">${escapeHtml(fd.urgency)}</span>
+        </div>
+        <div style="font-size: 0.82rem; color: var(--ink-primary); margin-top: 0.3rem;"><strong>Easiest Method:</strong> ${escapeHtml(fd.easiest_method)}</div>
+        <div style="font-size: 0.78rem; color: var(--ink-secondary); margin-top: 0.25rem;"><strong>Recommended Inputs:</strong> ${(fd.recommended_inputs || []).map((i) => escapeHtml(i)).join(' · ')}</div>
+      `;
+    }
+    if (zonesEl) {
+      const zones = rec?.attention_zones || [];
+      if (!zones.length) {
+        zonesEl.innerHTML = '<div style="font-size: 0.82rem; color: var(--ink-secondary);">No critical stress regions detected inside this farm boundary.</div>';
+      } else {
+        zonesEl.innerHTML = zones
+          .map((z, idx) => {
+            const sevColor = z.severity === 'high' ? '#991B1B' : z.severity === 'medium' ? '#B85D3B' : '#1B4332';
+            return `
+              <div style="padding: 0.6rem 0.75rem; background: var(--bg-primary, #F9F7F2); border-radius: 4px; border: 1px solid rgba(27,67,50,0.14);">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                  <strong style="font-size: 0.86rem; color: var(--ink-primary);">${escapeHtml(z.zone_name)}</strong>
+                  <span style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: ${sevColor}; text-transform: uppercase;">${escapeHtml(z.issue_type)} · ${escapeHtml(z.severity)}</span>
+                </div>
+                <div style="font-size: 0.78rem; color: var(--ink-secondary); margin-top: 0.2rem;"><strong>Data Read:</strong> ${escapeHtml(z.data_evidence)} (${z.lat}°, ${z.lng}°)</div>
+                <div style="font-size: 0.81rem; color: var(--ink-primary); margin-top: 0.25rem;"><strong>Easiest Effective Method:</strong> ${escapeHtml(z.easiest_effective_method)}</div>
+                <div style="font-size: 0.77rem; color: var(--ink-secondary); margin-top: 0.2rem;"><strong>Inputs:</strong> ${(z.input_recommendations || []).map((i) => escapeHtml(i)).join(' · ')}</div>
+                <div style="margin-top: 0.45rem;">
+                  <button type="button" class="btn-sm" data-nav-zone-idx="${idx}" style="border-color: #1B4332; color: #1B4332; font-weight: 600;">Navigate to Zone &rarr;</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        zonesEl.querySelectorAll('[data-nav-zone-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const zone = zones[Number(btn.dataset.navZoneIdx)];
+            if (!zone) return;
+            navigateToAttentionZone(zone);
+          });
+        });
+      }
     }
     if (actionsEl && Array.isArray(rec?.recommended_actions)) {
       actionsEl.innerHTML = rec.recommended_actions
@@ -966,6 +1019,40 @@ async function initFarmerHub() {
     }
   }
 
+  function navigateToAttentionZone(zone) {
+    const navCard = document.getElementById('obs-navigator-card');
+    if (obsSelect && zone) {
+      let targetId = zone.obs_id;
+      if (!targetId) {
+        const syntheticId = -1 * (Math.abs(zone.zone_id.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) + 100);
+        targetId = syntheticId;
+        const syntheticObs = {
+          id: syntheticId,
+          title: zone.zone_name,
+          observation_type: zone.issue_type,
+          severity: zone.severity,
+          notes: `${zone.easiest_effective_method} | Inputs: ${(zone.input_recommendations || []).join(', ')}`,
+          lat: zone.lat,
+          lng: zone.lng,
+          status: 'open',
+        };
+        activeObservations = [syntheticObs, ...activeObservations.filter((o) => o.id !== syntheticId)];
+        obsSelect.innerHTML = activeObservations
+          .map((o) => `<option value="${o.id}">${escapeHtml(o.title)} [${o.status.toUpperCase()}]</option>`)
+          .join('');
+      }
+      obsSelect.value = String(targetId);
+      if (!currentWalkerPos && activeFarm?.coordinates?.length) {
+        currentWalkerPos = { ...activeFarm.coordinates[0] };
+      }
+      updateNavGuidance();
+      if (obsDetailsEl) {
+        obsDetailsEl.textContent = `${zone.issue_type.toUpperCase()} (${zone.severity}) · Method: ${zone.easiest_effective_method} · Inputs: ${(zone.input_recommendations || []).join(', ')}`;
+      }
+      navCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
   async function loadFarmInsights(farmId) {
     if (!farmId) return;
     activeFarm = cachedFarms.find((f) => String(f.id) === String(farmId)) || null;
@@ -998,6 +1085,8 @@ async function initFarmerHub() {
       };
     }
 
+    await loadObservations(farmId);
+
     if (d) {
       document.getElementById('farm-meta-bar').textContent =
         `${d.farm_name} · ${d.area_hectares} ha · GPS (${d.centroid.lat}°, ${d.centroid.lng}°) · ${d.plan_tier.toUpperCase()}`;
@@ -1015,11 +1104,15 @@ async function initFarmerHub() {
         document.getElementById('ins-best-crop-sub').textContent = `Alt: ${d.crop_recommendation.alternative_crop} · ${d.crop_recommendation.field_summary.historical_samples} historical records`;
       }
 
-      const ai = d.ai_health_prediction || (activeFarm ? predictAndInterpretFarmHealth(cachedSatelliteHistory, d.weather, activeFarm.coordinates || [], activeFarm.crop_type) : null);
+      const ai =
+        d.ai_health_prediction ||
+        (activeFarm
+          ? predictAndInterpretFarmHealth(cachedSatelliteHistory, d.weather, activeFarm.coordinates || [], activeFarm.crop_type, {
+              observations: activeObservations,
+            })
+          : null);
       if (ai) renderAiHealthPrediction(ai, d.weather);
     }
-
-    await loadObservations(farmId);
   }
 
   farmSelect.addEventListener('change', () => loadFarmInsights(farmSelect.value));
