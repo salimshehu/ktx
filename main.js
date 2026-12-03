@@ -5,7 +5,7 @@
 import { recommendBestCrop } from '/cropAdvisor.js';
 import { getNavigationGuidance } from '/fieldNavigator.js';
 import { detectNigerianLanguage, UI_TRANSLATIONS } from '/hausaLocalization.js';
-import { predictAndInterpretFarmHealth } from '/farmHealthAI.js';
+import { predictAndInterpretFarmHealth, generateAIRecommendations } from '/farmHealthAI.js';
 
 const API_BASE = '/api';
 const CACHE_KEY = 'farms_offline_cache_v1';
@@ -881,7 +881,7 @@ async function initFarmerHub() {
     await loadFarmInsights(farmSelect.value);
   }
 
-  function renderAiHealthPrediction(ai) {
+  function renderAiHealthPrediction(ai, weather = {}) {
     const scoreEl = document.getElementById('ai-health-score');
     const statusEl = document.getElementById('ai-health-status');
     const prevCropsEl = document.getElementById('ai-prev-crops');
@@ -919,6 +919,50 @@ async function initFarmerHub() {
       prescEl.innerHTML = ai.actionable_prescriptions.map((p) => `<li>${escapeHtml(p)}</li>`).join('');
     } else {
       prescEl.innerHTML = '<li>Continue standard monitoring schedule.</li>';
+    }
+
+    const rec = ai.ai_recommendations || generateAIRecommendations(ai, {
+      weather,
+      currentCrop: activeFarm?.crop_type || 'Maize',
+    });
+    const strategyEl = document.getElementById('ai-rec-strategy');
+    const actionsEl = document.getElementById('ai-rec-actions');
+    const cropsEl = document.getElementById('ai-rec-crops');
+    if (strategyEl && rec) {
+      strategyEl.textContent = `${rec.overall_strategy} (${String(rec.priority_level || 'medium').toUpperCase()} PRIORITY)`;
+    }
+    if (actionsEl && Array.isArray(rec?.recommended_actions)) {
+      actionsEl.innerHTML = rec.recommended_actions
+        .map((item) => {
+          const badgeColor =
+            item.priority === 'high' ? '#991B1B' : item.priority === 'medium' ? '#B85D3B' : '#1B4332';
+          return `
+            <div style="padding: 0.55rem 0.7rem; background: var(--bg-primary, #F9F7F2); border-radius: 4px; border: 1px solid rgba(27,67,50,0.1);">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                <strong style="font-size: 0.85rem; color: var(--ink-primary);">${escapeHtml(item.category)}: ${escapeHtml(item.title)}</strong>
+                <span style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: ${badgeColor}; text-transform: uppercase;">${escapeHtml(item.priority)} · ${escapeHtml(item.timing_window)}</span>
+              </div>
+              <div style="font-size: 0.83rem; color: var(--ink-primary); margin-top: 0.25rem;">${escapeHtml(item.action)}</div>
+              <div style="font-size: 0.76rem; color: var(--ink-secondary); margin-top: 0.15rem;">${escapeHtml(item.rationale)}</div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+    if (cropsEl && Array.isArray(rec?.next_cycle_crop_recommendations)) {
+      cropsEl.innerHTML = rec.next_cycle_crop_recommendations
+        .map(
+          (c) => `
+          <div style="padding: 0.5rem 0.65rem; background: var(--bg-primary, #F9F7F2); border-radius: 4px; border: 1px solid rgba(27,67,50,0.12);">
+            <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 0.85rem; color: #1B4332;">
+              <span>${escapeHtml(c.crop)}</span>
+              <span>${c.suitability_score}%</span>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--ink-secondary); margin-top: 0.2rem; line-height: 1.35;">${escapeHtml(c.reason)}</div>
+          </div>
+        `
+        )
+        .join('');
     }
   }
 
@@ -972,7 +1016,7 @@ async function initFarmerHub() {
       }
 
       const ai = d.ai_health_prediction || (activeFarm ? predictAndInterpretFarmHealth(cachedSatelliteHistory, d.weather, activeFarm.coordinates || [], activeFarm.crop_type) : null);
-      if (ai) renderAiHealthPrediction(ai);
+      if (ai) renderAiHealthPrediction(ai, d.weather);
     }
 
     await loadObservations(farmId);

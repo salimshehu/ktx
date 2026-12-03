@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import {
   analyzeSatelliteTimeSeries,
   predictAndInterpretFarmHealth,
+  generateAIRecommendations,
   predictHealthForPolygon,
   predictHealthForFarm,
+  recommendFromAIForPolygon,
+  recommendFromAIForFarm,
 } from './farmHealthAI.js';
 
 const SAMPLE_SATELLITE_RECORDS = [
@@ -133,5 +136,83 @@ test('predictHealthForPolygon and predictHealthForFarm query DB pool and handle 
   assert.ok(farmPred.human_interpretation.length > 0);
 
   const missing = await predictHealthForFarm(mockPool, 999);
+  assert.equal(missing, null);
+});
+
+test('generateAIRecommendations produces prioritized actions and next-cycle crop rankings from AI predictions', () => {
+  const stressedPred = predictAndInterpretFarmHealth(
+    [
+      {
+        lat: 11.98,
+        lng: 8.52,
+        season: '2025 Dry',
+        crop_cultivated: 'Maize',
+        ndvi: 0.42,
+        ndre: 0.28,
+        ndwi: 0.1,
+        health_label: 'Moisture & Nitrogen Stress',
+        captured_at: '2025-03-01T10:00:00Z',
+      },
+    ],
+    { temperature_c: 36, humidity_pct: 76, rain_probability_pct: 12, soil_moisture_pct: 18 },
+    KANO_POLYGON,
+    'Maize'
+  );
+
+  const rec = stressedPred.ai_recommendations;
+  assert.ok(rec);
+  assert.equal(rec.priority_level, 'high');
+  assert.ok(rec.recommended_actions.length >= 3);
+  assert.equal(rec.recommended_actions[0].priority, 'high');
+  assert.ok(rec.recommended_actions.some((a) => a.category === 'Irrigation'));
+  assert.ok(rec.recommended_actions.some((a) => a.category === 'Soil Fertility & Biotx'));
+  assert.ok(rec.recommended_actions.some((a) => a.category === 'Crop Rotation'));
+  assert.equal(rec.next_cycle_crop_recommendations.length, 3);
+  assert.ok(
+    rec.next_cycle_crop_recommendations[0].suitability_score >=
+      rec.next_cycle_crop_recommendations[1].suitability_score
+  );
+
+  // Direct call with custom prediction object
+  const directRec = generateAIRecommendations(
+    {
+      predicted_health_score: 88,
+      projected_ndvi_14d: 0.8,
+      spectral_indices: { ndvi: 0.79, ndre: 0.57, ndwi: 0.34, trend_slope: 0.03 },
+      risk_probabilities: { drought_stress_pct: 15, nutrient_stress_pct: 12, pest_disease_pct: 10 },
+      previously_cultivated: [{ crop: 'Cowpea', season: '2025 Dry', ndvi: 0.82 }],
+    },
+    { weather: { temperature_c: 27, humidity_pct: 55, rain_probability_pct: 25, soil_moisture_pct: 48 }, currentCrop: 'Maize' }
+  );
+  assert.equal(directRec.priority_level, 'low');
+  assert.ok(directRec.recommended_actions.some((a) => a.title.includes('Legume Nitrogen Carryover')));
+});
+
+test('recommendFromAIForPolygon and recommendFromAIForFarm return AI-driven recommendations from DB pool', async () => {
+  const mockPool = {
+    async query(sql, params) {
+      if (sql.includes('FROM farms WHERE id = $1')) {
+        if (params[0] === 999) return { rows: [] };
+        return {
+          rows: [{ id: 1, farm_name: 'Kano Test Farm', crop_type: 'Maize', coordinates: KANO_POLYGON }],
+        };
+      }
+      if (sql.includes('FROM satellite_imagery_history')) {
+        return { rows: SAMPLE_SATELLITE_RECORDS };
+      }
+      return { rows: [] };
+    },
+  };
+
+  const polyRec = await recommendFromAIForPolygon(mockPool, KANO_POLYGON, { temperature_c: 28 }, 'Maize');
+  assert.ok(polyRec.ai_recommendations);
+  assert.ok(polyRec.ai_recommendations.recommended_actions.length > 0);
+
+  const farmRec = await recommendFromAIForFarm(mockPool, 1);
+  assert.equal(farmRec.farm_id, 1);
+  assert.ok(farmRec.human_interpretation.length > 10);
+  assert.equal(farmRec.ai_recommendations.next_cycle_crop_recommendations.length, 3);
+
+  const missing = await recommendFromAIForFarm(mockPool, 999);
   assert.equal(missing, null);
 });

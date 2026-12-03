@@ -444,6 +444,18 @@
                 <li>Awaiting farm telemetry...</li>
               </ul>
             </div>
+
+            <div class="insight-tile" style="margin-top: 0.85rem; border-left: 3px solid #1B4332;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <div class="insight-tile__label">AI Recommendation Engine</div>
+                <span id="ai-rec-strategy" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #1B4332;">—</span>
+              </div>
+              <div id="ai-rec-actions" style="margin-top: 0.55rem; display: flex; flex-direction: column; gap: 0.55rem;"></div>
+              <div style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid rgba(27, 67, 50, 0.12);">
+                <div class="insight-tile__label" style="margin-bottom: 0.35rem;">Next-Cycle Crop Recommendations (AI-Ranked)</div>
+                <div id="ai-rec-crops" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.55rem;"></div>
+              </div>
+            </div>
           </div>
         </div>
 

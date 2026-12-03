@@ -6,7 +6,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool, initDatabase } from './db.js';
 import { recommendCropForPolygon, recommendCropForFarm } from './cropAdvisor.js';
-import { predictHealthForPolygon, predictHealthForFarm } from './farmHealthAI.js';
+import {
+  predictHealthForPolygon,
+  predictHealthForFarm,
+  recommendFromAIForPolygon,
+  recommendFromAIForFarm,
+} from './farmHealthAI.js';
 import { detectNorthernHausa, detectNigerianLanguage } from '../hausaLocalization.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -498,6 +503,23 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'POST' && url.pathname === '/api/farms/ai-recommendations') {
+      const body = await readJsonBody(req);
+      const coordinates = Array.isArray(body.coordinates) ? body.coordinates : [];
+      if (coordinates.length < 3) {
+        sendJson(res, 400, { error: 'At least 3 GPS coordinates are required.' }, secHeaders);
+        return;
+      }
+      const recommendations = await recommendFromAIForPolygon(
+        pool,
+        coordinates,
+        body.weather || {},
+        body.crop_type || 'Maize'
+      );
+      sendJson(res, 200, recommendations, secHeaders);
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/farms/recommend-crop') {
       const body = await readJsonBody(req);
       const coordinates = Array.isArray(body.coordinates) ? body.coordinates : [];
@@ -660,6 +682,17 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       sendJson(res, 200, prediction, secHeaders);
+      return;
+    }
+
+    if (req.method === 'GET' && /^\/api\/farms\/\d+\/ai-recommendations$/.test(url.pathname)) {
+      const farmId = Number(url.pathname.split('/')[3]);
+      const rec = await recommendFromAIForFarm(pool, farmId);
+      if (!rec) {
+        sendJson(res, 404, { error: 'Farm not found.' }, secHeaders);
+        return;
+      }
+      sendJson(res, 200, rec, secHeaders);
       return;
     }
 

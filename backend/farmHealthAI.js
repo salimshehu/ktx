@@ -1,6 +1,6 @@
-import { analyzeSatelliteTimeSeries, predictAndInterpretFarmHealth } from '../farmHealthAI.js';
+import { analyzeSatelliteTimeSeries, predictAndInterpretFarmHealth, generateAIRecommendations } from '../farmHealthAI.js';
 
-export { analyzeSatelliteTimeSeries, predictAndInterpretFarmHealth };
+export { analyzeSatelliteTimeSeries, predictAndInterpretFarmHealth, generateAIRecommendations };
 
 export async function predictHealthForPolygon(pool, coordinates, weather = {}, currentCrop = 'Maize') {
   const { rows: satRecords } = await pool.query('SELECT * FROM satellite_imagery_history ORDER BY captured_at ASC');
@@ -32,5 +32,32 @@ export async function predictHealthForFarm(pool, farmId, weatherOverride = null)
     farm_name: farm.farm_name,
     crop_type: farm.crop_type,
     ...prediction,
+  };
+}
+
+export async function recommendFromAIForPolygon(pool, coordinates, weather = {}, currentCrop = 'Maize') {
+  const prediction = await predictHealthForPolygon(pool, coordinates, weather, currentCrop);
+  return {
+    crop_type: currentCrop,
+    predicted_health_score: prediction.predicted_health_score,
+    predicted_status: prediction.predicted_status,
+    projected_ndvi_14d: prediction.projected_ndvi_14d,
+    human_interpretation: prediction.human_interpretation,
+    ai_recommendations: prediction.ai_recommendations,
+  };
+}
+
+export async function recommendFromAIForFarm(pool, farmId, weatherOverride = null) {
+  const prediction = await predictHealthForFarm(pool, farmId, weatherOverride);
+  if (!prediction) return null;
+  return {
+    farm_id: prediction.farm_id,
+    farm_name: prediction.farm_name,
+    crop_type: prediction.crop_type,
+    predicted_health_score: prediction.predicted_health_score,
+    predicted_status: prediction.predicted_status,
+    projected_ndvi_14d: prediction.projected_ndvi_14d,
+    human_interpretation: prediction.human_interpretation,
+    ai_recommendations: prediction.ai_recommendations,
   };
 }
