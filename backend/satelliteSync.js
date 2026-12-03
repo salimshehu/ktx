@@ -1,6 +1,5 @@
 import { fetchSentinel2Scenes } from './satelliteImagery.js';
-import { recommendCropForFarm } from './cropAdvisor.js';
-import { predictHealthForFarm, recommendFromAIForFarm } from './farmHealthAI.js';
+import { runUnifiedAIEngineForFarm } from './aiEngine.js';
 
 export const DEFAULT_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
@@ -118,46 +117,8 @@ export async function syncSatelliteAndCoEngines(pool, { fetchImpl = fetch, cloud
         }
       }
 
-      // Refresh co-engines using the latest satellite + historical + weather context
-      const weather = { temperature_c: 30, rain_probability_pct: 35, humidity_pct: 58, forecast: 'Cloud-synced orbital window' };
-      const [cropRec, aiHealth, aiRec] = await Promise.all([
-        recommendCropForFarm(pool, farm.id),
-        predictHealthForFarm(pool, farm.id, weather),
-        recommendFromAIForFarm(pool, farm.id, weather),
-      ]);
-
-      const snapshot = {
-        scene_id: latestScene?.id || null,
-        scene_date: latestScene?.date || null,
-        cloud_cover_pct: latestScene?.cloud_cover ?? null,
-        cloud_url: latestScene?.visual_url || latestScene?.thumbnail_url || null,
-        crop_recommendation: cropRec,
-        ai_health_prediction: aiHealth,
-        ai_recommendations: aiRec,
-      };
-
-      await pool.query(
-        `INSERT INTO farm_coengine_snapshots
-          (farm_id, scene_id, recommended_crop, health_score, predicted_ndvi_14d, estimated_yield_t_ha, snapshot, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, NOW())
-         ON CONFLICT (farm_id) DO UPDATE SET
-           scene_id = EXCLUDED.scene_id,
-           recommended_crop = EXCLUDED.recommended_crop,
-           health_score = EXCLUDED.health_score,
-           predicted_ndvi_14d = EXCLUDED.predicted_ndvi_14d,
-           estimated_yield_t_ha = EXCLUDED.estimated_yield_t_ha,
-           snapshot = EXCLUDED.snapshot,
-           updated_at = NOW()`,
-        [
-          farm.id,
-          latestScene?.id || '',
-          cropRec?.recommended_crop || farm.crop_type || 'Maize',
-          Number(aiHealth?.predicted_health_score || 0),
-          Number(aiHealth?.predicted_ndvi_14d || 0),
-          Number(aiHealth?.yield_estimate?.estimated_yield_t_ha || 0),
-          JSON.stringify(snapshot),
-        ]
-      );
+      // Refresh all co-engines & auto-sync field observations using the unified AI engine
+      await runUnifiedAIEngineForFarm(pool, farm.id, { latestScene, fetchImpl });
       coEnginesUpdated += 1;
     }
 

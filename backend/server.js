@@ -28,6 +28,7 @@ import {
   startSatelliteSyncScheduler,
   DEFAULT_SYNC_INTERVAL_MS,
 } from './satelliteSync.js';
+import { getAIConfig, updateAIConfig, runUnifiedAIEngineForFarm } from './aiEngine.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -1232,6 +1233,7 @@ const server = http.createServer(async (req, res) => {
          RETURNING id, farm_name, crop_type, plan_tier, location, id_type, id_verification_status, hausa_dialect, preferred_language, coordinates, area_hectares`,
         [farmerName, phoneNumber, phoneNumber, location, idType, encryptedId, farmName, cropType, planTier, JSON.stringify(coordinates), areaHectares, langInfo.dialect || '', preferredLanguage]
       );
+      runUnifiedAIEngineForFarm(pool, rows[0].id).catch(() => {});
       sendJson(res, 201, { farm: rows[0], language_detection: langInfo, status: 'registered' }, secHeaders);
       return;
     }
@@ -1277,6 +1279,7 @@ const server = http.createServer(async (req, res) => {
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
         [farmId, title, obsType, severity, notes, lat, lng]
       );
+      runUnifiedAIEngineForFarm(pool, farmId).catch(() => {});
       sendJson(res, 201, { observation: rows[0] }, secHeaders);
       return;
     }
@@ -1293,7 +1296,31 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { error: 'Observation not found.' }, secHeaders);
         return;
       }
+      runUnifiedAIEngineForFarm(pool, farmId).catch(() => {});
       sendJson(res, 200, { observation: rows[0] }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/ai/config') {
+      sendJson(res, 200, { config: getAIConfig(), satellite_sync: getSatelliteSyncStatus() }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/ai/config') {
+      const body = await readJsonBody(req);
+      const updated = updateAIConfig(body);
+      sendJson(res, 200, { config: updated }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && /^\/api\/farms\/\d+\/ai-sync$/.test(url.pathname)) {
+      const farmId = Number(url.pathname.split('/')[3]);
+      const synced = await runUnifiedAIEngineForFarm(pool, farmId);
+      if (!synced) {
+        sendJson(res, 404, { error: 'Farm not found.' }, secHeaders);
+        return;
+      }
+      sendJson(res, 200, synced, secHeaders);
       return;
     }
 
@@ -1328,27 +1355,14 @@ const server = http.createServer(async (req, res) => {
       }
 
       const farm = rows[0];
-      const centroid = farm.coordinates.reduce(
-        (acc, p) => ({ lat: acc.lat + p.lat / farm.coordinates.length, lng: acc.lng + p.lng / farm.coordinates.length }),
-        { lat: 0, lng: 0 }
-      );
-      const seed = Math.abs(Math.sin(centroid.lat * 12.9898 + centroid.lng * 78.233));
-      const ndvi = (0.68 + seed * 0.22).toFixed(2);
-      const moisture = Math.round(32 + seed * 24);
-      const tempC = Math.round(24 + seed * 9);
-      const rainProb = Math.round(15 + (1 - seed) * 65);
+      const unified = await runUnifiedAIEngineForFarm(pool, farm.id);
+      const centroid = unified.centroid;
+      const weather = unified.weather;
+      const aiHealthPrediction = unified.ai_health_prediction;
+      const cropRecommendation = unified.crop_recommendation;
+      const ndviVal = Number(aiHealthPrediction?.spectral_indices?.ndvi ?? 0.72).toFixed(2);
+      const moisture = weather.soil_moisture_pct ?? 42;
       const isPaid = farm.plan_tier !== 'free';
-
-      const weather = {
-        temperature_c: tempC,
-        humidity_pct: Math.round(48 + (1 - seed) * 30),
-        rain_probability_pct: rainProb,
-        wind_kmh: Math.round(8 + seed * 14),
-        forecast: rainProb > 50 ? 'Scattered afternoon showers expected' : 'Clear daylight · optimal spray window',
-      };
-
-      const cropRecommendation = await recommendCropForFarm(pool, farm.id);
-      const aiHealthPrediction = await predictHealthForFarm(pool, farm.id, weather);
 
       sendJson(
         res,
@@ -1362,19 +1376,23 @@ const server = http.createServer(async (req, res) => {
           centroid: { lat: Number(centroid.lat.toFixed(4)), lng: Number(centroid.lng.toFixed(4)) },
           weather,
           crop_health: {
-            ndvi: Number(ndvi),
-            status: Number(ndvi) >= 0.75 ? 'Healthy Canopy' : 'Moderate Moisture Stress',
+            ndvi: Number(ndviVal),
+            status: Number(ndviVal) >= 0.72 ? 'Healthy Canopy' : 'Moderate Moisture Stress',
             soil_moisture_pct: moisture,
-            pest_risk: isPaid ? (seed > 0.6 ? 'Low (Monitored)' : 'Watch: Early Stem Borer Window') : 'Upgrade to Pro for Pest Alerts',
+            pest_risk: isPaid
+              ? `Drought ${aiHealthPrediction?.risk_probabilities?.drought_stress_pct ?? 15}% · Pest ${aiHealthPrediction?.risk_probabilities?.pest_disease_pct ?? 12}%`
+              : 'Upgrade to Pro for Pest Alerts',
             irrigation_advisory: isPaid
               ? `Apply ${Math.max(8, Math.round(28 - moisture * 0.4))} mm drip cycle in 48h`
               : 'Basic weekly advisory (Free Tier)',
             agronomist_note: isPaid
-              ? `Assigned agronomist verified ${farm.crop_type} canopy vigor at ${farm.area_hectares} ha.`
+              ? `AI Engine (${unified.ai_config.model_version}) verified ${farm.crop_type} canopy at ${farm.area_hectares} ha.`
               : 'Upgrade to Pro Subscription for dedicated agronomist review & variable-rate maps.',
           },
           crop_recommendation: cropRecommendation,
           ai_health_prediction: aiHealthPrediction,
+          ai_config: unified.ai_config,
+          synced_observations_added: unified.synced_observations_added,
         },
         secHeaders
       );
