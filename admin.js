@@ -146,7 +146,7 @@ async function loadDashboard() {
       `;
       const extraCounts =
         slug === 'agriculture'
-          ? `<span>Farms: <strong>${c.farms}</strong></span><span>Satellite Passes: <strong>${c.satellite_imagery}</strong></span>`
+          ? `<span>Farms: <strong>${c.farms}</strong></span><span>AI Reports: <strong>${c.ai_reports || 0}</strong></span><span>Satellite Passes: <strong>${c.satellite_imagery}</strong></span>`
           : '';
       el.innerHTML = baseCounts + extraCounts;
     }
@@ -199,6 +199,7 @@ async function enterSector(slug) {
   if (data.sector.slug === 'agriculture') {
     farmsResources.style.display = 'block';
     renderSectorFarms(data.farms || []);
+    renderSectorAiReports(data.farm_ai_reports || []);
     renderSectorObservations(data.observations || []);
     renderSectorHistorical(data.historical_records || []);
     renderSectorSatellite(data.satellite_imagery || []);
@@ -295,16 +296,73 @@ function renderSectorFarms(farms) {
     return;
   }
   tbody.innerHTML = farms
-    .map(
-      (f) => `
+    .map((f) => {
+      const lang = f.hausa_dialect ? `${f.hausa_dialect} (${f.preferred_language || 'en'})` : (f.preferred_language || 'en');
+      return `
       <tr>
         <td>#${f.id}</td>
-        <td><strong>${escapeHtml(f.farmer_name)}</strong><br /><small>${escapeHtml(f.phone_number || f.contact)}</small><br /><small>${escapeHtml(f.location || '—')}</small></td>
+        <td><strong>${escapeHtml(f.farmer_name)}</strong><br /><small>${escapeHtml(f.phone_number || f.contact)}</small><br /><small>${escapeHtml(f.location || '—')} · ${escapeHtml(lang)}</small></td>
         <td><strong>${escapeHtml(f.farm_name)}</strong><br /><small>${escapeHtml(f.crop_type)}</small><br /><small>${escapeHtml(f.id_type || 'NIN')}: ${escapeHtml(f.id_number || '—')} (${escapeHtml(f.id_verification_status || 'pending')})</small></td>
         <td>${f.area_hectares} ha (${(f.coordinates || []).length} GPS pts)</td>
         <td><span class="badge-tag">${escapeHtml(f.plan_tier.toUpperCase())}</span></td>
-      </tr>`
-    )
+      </tr>`;
+    })
+    .join('');
+}
+
+function renderSectorAiReports(reports) {
+  const badge = document.getElementById('sec-ai-badge');
+  const tbody = document.getElementById('sec-ai-tbody');
+  if (badge) badge.textContent = `${reports.length} AI Reports`;
+  if (!tbody) return;
+  if (!reports.length) {
+    tbody.innerHTML = '<tr><td colspan="5">No AI field reports available yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = reports
+    .map((r) => {
+      const ai = r.ai_health;
+      const rec = ai?.ai_recommendations;
+      const yd = ai?.yield_detection;
+      const fd = rec?.fertilizer_decision;
+      const wp = rec?.water_management_plan;
+      const cropRec = r.crop_recommendation;
+      const zones = rec?.attention_zones || [];
+
+      const healthCell = ai
+        ? `<strong>${ai.predicted_health_score}/100</strong> (${escapeHtml(ai.predicted_status)})<br />
+           <small>14d NDVI: ${ai.projected_ndvi_14d} · NDVI ${ai.spectral_indices?.ndvi} · NDRE ${ai.spectral_indices?.ndre} · NDWI ${ai.spectral_indices?.ndwi}</small><br />
+           <small>Risks — Drought ${ai.risk_probabilities?.drought_stress_pct}% · Nutrient ${ai.risk_probabilities?.nutrient_stress_pct}% · Pest ${ai.risk_probabilities?.pest_disease_pct}%</small>`
+        : '—';
+
+      const yieldCell = yd
+        ? `<strong>${yd.estimated_yield_tons_per_ha} t/ha</strong> (${yd.estimated_total_tons} t total)<br />
+           <small>${yd.yield_efficiency_pct}% of ${yd.baseline_potential_tons_per_ha} t/ha · ${escapeHtml(yd.yield_grade)}</small><br />
+           <small>Limit: ${escapeHtml(yd.limiting_index)}</small>`
+        : '—';
+
+      const adviceCell = `
+        <div><strong>Fert:</strong> ${escapeHtml(fd?.decision_summary || '—')}</div>
+        <div style="margin-top:0.2rem;"><strong>Water (${escapeHtml(wp?.condition || 'balanced')}):</strong> ${escapeHtml(wp?.economic_correction_methods?.[0] || '—')}</div>
+        <div style="margin-top:0.2rem;"><strong>Best Crop:</strong> ${escapeHtml(cropRec?.recommended_crop || '—')} (${cropRec?.confidence_score || 0}% match · Alt: ${escapeHtml(cropRec?.alternative_crop || '—')})</div>
+      `;
+
+      const zoneNames = zones.map((z) => `${z.zone_name} [${z.issue_type}]`).join(', ');
+      const interpCell = `
+        <div style="font-size:0.8rem; line-height:1.4;">${escapeHtml(ai?.human_interpretation || '—')}</div>
+        <div style="margin-top:0.25rem; font-size:0.75rem; color:var(--ink-muted);"><strong>Attention Zones (${zones.length}):</strong> ${escapeHtml(zoneNames || 'None')}</div>
+      `;
+
+      return `
+      <tr>
+        <td><strong>${escapeHtml(r.farm_name)}</strong> (#${r.farm_id})<br /><small>${escapeHtml(r.farmer_name)} · ${escapeHtml(r.crop_type)} · ${r.area_hectares} ha</small></td>
+        <td>${healthCell}</td>
+        <td>${yieldCell}</td>
+        <td>${adviceCell}</td>
+        <td>${interpCell}</td>
+      </tr>`;
+    })
     .join('');
 }
 
@@ -320,7 +378,7 @@ function renderSectorObservations(observations) {
       (o) => `
       <tr>
         <td>#${o.id}</td>
-        <td>${escapeHtml(o.farm_name || `Farm #${o.farm_id}`)}</td>
+        <td>${escapeHtml(o.farm_name || `Farm #${o.farm_id}`)}<br /><small>(${o.lat}, ${o.lng})</small></td>
         <td><strong>${escapeHtml(o.title)}</strong><br /><small>${escapeHtml(o.notes || '')}</small></td>
         <td>${escapeHtml(o.observation_type)} · ${escapeHtml(o.severity)}</td>
         <td><span class="badge-tag">${escapeHtml(o.status.toUpperCase())}</span></td>

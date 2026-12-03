@@ -404,6 +404,7 @@ const server = http.createServer(async (req, res) => {
           let observations = [];
           let historical_records = [];
           let satellite_imagery = [];
+          let farm_ai_reports = [];
 
           if (target.slug === 'agriculture') {
             const [farmsRes, obsRes, histRes, satRes] = await Promise.all([
@@ -421,6 +422,26 @@ const server = http.createServer(async (req, res) => {
             observations = obsRes.rows;
             historical_records = histRes.rows;
             satellite_imagery = satRes.rows;
+
+            farm_ai_reports = await Promise.all(
+              farms.map(async (f) => {
+                const [aiHealth, cropRec] = await Promise.all([
+                  predictHealthForFarm(pool, f.id),
+                  recommendCropForFarm(pool, f.id),
+                ]);
+                return {
+                  farm_id: f.id,
+                  farm_name: f.farm_name,
+                  farmer_name: f.farmer_name,
+                  location: f.location,
+                  crop_type: f.crop_type,
+                  area_hectares: Number(f.area_hectares),
+                  plan_tier: f.plan_tier,
+                  ai_health: aiHealth,
+                  crop_recommendation: cropRec,
+                };
+              })
+            );
           }
 
           sendJson(
@@ -441,6 +462,7 @@ const server = http.createServer(async (req, res) => {
                 observations: observations.length,
                 historical_records: historical_records.length,
                 satellite_imagery: satellite_imagery.length,
+                ai_reports: farm_ai_reports.length,
               },
               users: usersRes.rows,
               inquiries: inqRes.rows,
@@ -450,6 +472,7 @@ const server = http.createServer(async (req, res) => {
               observations,
               historical_records,
               satellite_imagery,
+              farm_ai_reports,
             },
             secHeaders
           );
