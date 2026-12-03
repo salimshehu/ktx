@@ -100,9 +100,10 @@ async function handleLogout() {
 async function loadDashboard() {
   try {
     const opts = { credentials: 'same-origin' };
-    const [healthRes, summaryRes, agriRes, miningRes, bioRes, aimlRes] = await Promise.all([
+    const [healthRes, summaryRes, usersRes, agriRes, miningRes, bioRes, aimlRes] = await Promise.all([
       fetch(`${API_BASE}/health`, opts),
       fetch(`${API_BASE}/summary`, opts),
+      fetch(`${API_BASE}/users`, opts),
       fetch(`${API_BASE}/sectors/agriculture`, opts),
       fetch(`${API_BASE}/sectors/mining`, opts),
       fetch(`${API_BASE}/sectors/biotech`, opts),
@@ -116,6 +117,7 @@ async function loadDashboard() {
 
     const health = await healthRes.json();
     const summary = await summaryRes.json();
+    const usersData = await usersRes.json();
 
     document.getElementById('admin-pg-badge').textContent = `${health.engine.toUpperCase()} // ${health.database} · PG16`;
     document.getElementById('stat-users').textContent = summary.total_users ?? 0;
@@ -126,6 +128,8 @@ async function loadDashboard() {
     document.getElementById('stat-observations').textContent = `${summary.open_observations ?? 0} open / ${summary.total_observations ?? 0}`;
     document.getElementById('stat-sat-records').textContent = `${summary.total_satellite_passes ?? 0} sat · ${summary.total_historical_records ?? 0} hist`;
     document.getElementById('stat-ops').textContent = `${summary.total_inquiries ?? 0} inq · ${summary.total_telemetry ?? 0} tel`;
+
+    renderOverviewUsers(usersData.users || []);
 
     const sectorPayloads = [
       ['agriculture', await agriRes.json()],
@@ -247,24 +251,78 @@ function renderSectorTelemetry(logs) {
     .join('');
 }
 
+function renderOverviewUsers(users) {
+  const badge = document.getElementById('overview-users-badge');
+  const tbody = document.getElementById('overview-users-tbody');
+  if (badge) badge.textContent = `${users.length} Users`;
+  if (!tbody) return;
+  renderUserDossierRows(users, tbody, 'No users registered yet.');
+}
+
 function renderSectorUsers(users) {
   document.getElementById('sec-users-badge').textContent = `${users.length} Users`;
   const tbody = document.getElementById('sec-users-tbody');
+  if (!tbody) return;
+  renderUserDossierRows(users, tbody, 'No users registered for this sector yet.');
+}
+
+function renderUserDossierRows(users, tbody, emptyMsg) {
   if (!users.length) {
-    tbody.innerHTML = '<tr><td colspan="5">No users registered for this sector yet.</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="6">${escapeHtml(emptyMsg)}</td></tr>`;
     return;
   }
   tbody.innerHTML = users
-    .map(
-      (u) => `
+    .map((u) => {
+      const lang = u.hausa_dialect
+        ? `${u.hausa_dialect} (${u.preferred_language || 'en'})`
+        : (u.preferred_language || 'en');
+      const farms = u.farms || [];
+      const aiReports = u.ai_reports || [];
+      const obs = u.observations || [];
+      const inqs = u.inquiries || [];
+
+      const farmsHtml = farms.length
+        ? farms
+            .map(
+              (f) =>
+                `<div><strong>${escapeHtml(f.farm_name)}</strong> (${escapeHtml(f.crop_type)} · ${f.area_hectares} ha · ${escapeHtml(String(f.plan_tier || 'free').toUpperCase())})</div>`
+            )
+            .join('') +
+          `<small style="color:var(--ink-muted);">Total: ${u.total_user_hectares ?? 0} ha</small>`
+        : '<small style="color:var(--ink-muted);">No farms linked</small>';
+
+      const aiHtml = aiReports.length
+        ? aiReports
+            .map((r) => {
+              const ai = r.ai_health;
+              const yd = ai?.yield_detection;
+              const fd = ai?.ai_recommendations?.fertilizer_decision;
+              const wp = ai?.ai_recommendations?.water_management_plan;
+              return `
+                <div style="margin-bottom:0.35rem;">
+                  <strong>${escapeHtml(r.farm_name)}:</strong> ${ai?.predicted_health_score ?? '—'}/100 (${escapeHtml(ai?.predicted_status || '—')})<br />
+                  <small>Yield: ${yd ? `${yd.estimated_yield_tons_per_ha} t/ha (${yd.estimated_total_tons} t)` : '—'} · Best Crop: ${escapeHtml(r.crop_recommendation?.recommended_crop || '—')}</small><br />
+                  <small>Fert: ${fd?.apply_fertilizer ? 'APPLY' : 'HOLD'} · Water: ${escapeHtml(wp?.condition || 'balanced')}</small>
+                </div>`;
+            })
+            .join('')
+        : '<small style="color:var(--ink-muted);">No AI farm telemetry</small>';
+
+      const obsInqHtml = `
+        <div><small><strong>Obs (${obs.length}):</strong> ${obs.length ? obs.slice(0, 2).map((o) => `${escapeHtml(o.title)} [${escapeHtml(o.status)}]`).join(', ') : 'None'}</small></div>
+        <div style="margin-top:0.2rem;"><small><strong>Inquiries (${inqs.length}):</strong> ${inqs.length ? inqs.slice(0, 2).map((i) => escapeHtml(i.division)).join(', ') : 'None'}</small></div>
+      `;
+
+      return `
       <tr>
-        <td>#${u.id}</td>
-        <td><strong>${escapeHtml(u.full_name)}</strong><br /><small>${escapeHtml(u.phone_number)}</small></td>
-        <td>${escapeHtml(u.location)}</td>
-        <td>${escapeHtml(u.id_type)}: ${escapeHtml(u.id_number)} (${escapeHtml(u.id_verification_status)})</td>
-        <td>${(u.selected_services || []).map((s) => `<span class="badge-tag">${escapeHtml(s)}</span>`).join(' ')}</td>
-      </tr>`
-    )
+        <td>#${u.id} · <strong>${escapeHtml(u.full_name)}</strong><br /><small>${escapeHtml(u.phone_number)}</small>${u.email ? `<br /><small>${escapeHtml(u.email)}</small>` : ''}</td>
+        <td>${escapeHtml(u.location)}<br /><small>Lang: ${escapeHtml(lang)}</small></td>
+        <td>${escapeHtml(u.id_type)}: ${escapeHtml(u.id_number)} (${escapeHtml(u.id_verification_status)})<br />${(u.selected_services || []).map((s) => `<span class="badge-tag">${escapeHtml(s)}</span>`).join(' ')}</td>
+        <td>${farmsHtml}</td>
+        <td>${aiHtml}</td>
+        <td>${obsInqHtml}</td>
+      </tr>`;
+    })
     .join('');
 }
 

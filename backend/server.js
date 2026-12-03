@@ -435,9 +435,81 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
+        async function enrichUsersWithAllData(users) {
+          if (!users.length) return [];
+          const [allFarmsRes, allObsRes, allInqRes] = await Promise.all([
+            pool.query('SELECT * FROM farms ORDER BY id DESC'),
+            pool.query('SELECT * FROM farm_observations ORDER BY status ASC, id DESC'),
+            pool.query('SELECT * FROM inquiries ORDER BY id DESC'),
+          ]);
+          const allFarms = allFarmsRes.rows;
+          const allObs = allObsRes.rows;
+          const allInq = allInqRes.rows;
+
+          return Promise.all(
+            users.map(async (u) => {
+              const uPhone = String(u.phone_number || '').trim();
+              const uName = String(u.full_name || '').trim().toLowerCase();
+              const uEmail = String(u.email || '').trim().toLowerCase();
+
+              const userFarms = allFarms.filter(
+                (f) =>
+                  (uPhone && (f.phone_number === uPhone || f.contact === uPhone)) ||
+                  (uName && String(f.farmer_name || '').trim().toLowerCase() === uName)
+              );
+
+              const farmIds = new Set(userFarms.map((f) => f.id));
+              const userObservations = allObs.filter((o) => farmIds.has(o.farm_id));
+              const userInquiries = allInq.filter(
+                (i) =>
+                  (uEmail && String(i.email || '').trim().toLowerCase() === uEmail) ||
+                  (uName && String(i.name || '').trim().toLowerCase() === uName)
+              );
+
+              const userAiReports = await Promise.all(
+                userFarms.map(async (f) => {
+                  const [aiHealth, cropRec] = await Promise.all([
+                    predictHealthForFarm(pool, f.id),
+                    recommendCropForFarm(pool, f.id),
+                  ]);
+                  return {
+                    farm_id: f.id,
+                    farm_name: f.farm_name,
+                    crop_type: f.crop_type,
+                    area_hectares: Number(f.area_hectares),
+                    plan_tier: f.plan_tier,
+                    ai_health: aiHealth,
+                    crop_recommendation: cropRec,
+                  };
+                })
+              );
+
+              const total_user_hectares = Number(
+                userFarms.reduce((sum, f) => sum + Number(f.area_hectares || 0), 0).toFixed(2)
+              );
+              const total_user_yield_tons = Number(
+                userAiReports
+                  .reduce((sum, r) => sum + Number(r.ai_health?.yield_detection?.estimated_total_tons || 0), 0)
+                  .toFixed(2)
+              );
+
+              return {
+                ...u,
+                total_user_hectares,
+                total_user_yield_tons,
+                farms: userFarms,
+                observations: userObservations,
+                inquiries: userInquiries,
+                ai_reports: userAiReports,
+              };
+            })
+          );
+        }
+
         if (req.method === 'GET' && url.pathname === '/api/admin/users') {
-          const { rows } = await pool.query('SELECT * FROM users ORDER BY id DESC LIMIT 50');
-          sendJson(res, 200, { users: rows }, secHeaders);
+          const { rows } = await pool.query('SELECT * FROM users ORDER BY id DESC LIMIT 100');
+          const enrichedUsers = await enrichUsersWithAllData(rows);
+          sendJson(res, 200, { users: enrichedUsers }, secHeaders);
           return;
         }
 
@@ -543,7 +615,7 @@ const server = http.createServer(async (req, res) => {
                 satellite_imagery: satellite_imagery.length,
                 ai_reports: farm_ai_reports.length,
               },
-              users: usersRes.rows,
+              users: await enrichUsersWithAllData(usersRes.rows),
               inquiries: inqRes.rows,
               telemetry_logs: telRes.rows,
               deployments: depRes.rows,
