@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool, initDatabase } from './db.js';
 import { recommendCropForPolygon, recommendCropForFarm } from './cropAdvisor.js';
-import { detectNorthernHausa } from '../hausaLocalization.js';
+import { detectNorthernHausa, detectNigerianLanguage } from '../hausaLocalization.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -510,8 +510,8 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const langInfo = detectNorthernHausa(location);
-      const preferredLanguage = body.preferred_language === 'ha' ? 'ha' : 'en';
+      const langInfo = detectNigerianLanguage(location);
+      const preferredLanguage = body.preferred_language || 'en';
 
       const { rows } = await pool.query(
         `INSERT INTO users (full_name, phone_number, email, location, id_type, id_number, id_verification_status, selected_services, hausa_dialect, preferred_language)
@@ -555,8 +555,8 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const langInfo = detectNorthernHausa(location);
-      const preferredLanguage = body.preferred_language === 'ha' ? 'ha' : 'en';
+      const langInfo = detectNigerianLanguage(location);
+      const preferredLanguage = body.preferred_language || 'en';
 
       const { rows } = await pool.query(
         `INSERT INTO farms (farmer_name, contact, phone_number, location, id_type, id_number, id_verification_status, farm_name, crop_type, plan_tier, coordinates, area_hectares, hausa_dialect, preferred_language)

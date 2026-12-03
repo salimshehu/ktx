@@ -4,13 +4,13 @@
 
 import { recommendBestCrop } from '/cropAdvisor.js';
 import { getNavigationGuidance } from '/fieldNavigator.js';
-import { detectNorthernHausa, UI_TRANSLATIONS } from '/hausaLocalization.js';
+import { detectNigerianLanguage, UI_TRANSLATIONS } from '/hausaLocalization.js';
 
 const API_BASE = '/api';
 const CACHE_KEY = 'farms_offline_cache_v1';
 const SYNC_QUEUE_KEY = 'farms_sync_queue_v1';
 let currentLanguage = 'en';
-let detectedDialectInfo = { isNorthern: false, state: null, dialect: null, greeting: null };
+let detectedDialectInfo = { detected: false, state: null, region: null, languageCode: 'en', languageName: 'English', dialect: null, greeting: null };
 
 document.addEventListener('DOMContentLoaded', () => {
   registerServiceWorker();
@@ -214,8 +214,9 @@ function applyLanguage(lang) {
   const btnRes = document.getElementById('btn-obs-resolve');
   if (btnRes) btnRes.textContent = dict.markResolved;
 
-  const dialectLabel = detectedDialectInfo.dialect || 'Hausa';
-  const toggleText = lang === 'ha' ? 'Switch to English' : `Switch to Hausa (${dialectLabel})`;
+  const langName = detectedDialectInfo.languageName || 'Local Language';
+  const dialectLabel = detectedDialectInfo.dialect ? ` (${detectedDialectInfo.dialect})` : '';
+  const toggleText = currentLanguage !== 'en' ? 'Switch to English' : `Switch to ${langName}${dialectLabel}`;
   const b1 = document.getElementById('btn-toggle-hausa');
   const b2 = document.getElementById('btn-toggle-hausa-ws');
   if (b1) b1.textContent = toggleText;
@@ -223,7 +224,7 @@ function applyLanguage(lang) {
 }
 
 function updateDialectDetection(locationStr) {
-  const info = detectNorthernHausa(locationStr);
+  const info = detectNigerianLanguage(locationStr);
   detectedDialectInfo = info;
 
   const regBanner = document.getElementById('hausa-lang-banner');
@@ -231,8 +232,8 @@ function updateDialectDetection(locationStr) {
   const wsBanner = document.getElementById('farms-lang-banner');
   const wsText = document.getElementById('farms-lang-text');
 
-  if (info.isNorthern) {
-    const msg = `Northern State detected (${info.state} · Dialect: ${info.dialect}). ${info.greeting}`;
+  if (info.detected) {
+    const msg = `${info.state} (${info.region}) detected · Native Language: ${info.dialect}. ${info.greeting}`;
     if (regBanner && regText) {
       regText.textContent = msg;
       regBanner.style.display = 'flex';
@@ -258,7 +259,10 @@ function initHausaLocalization() {
   farmLoc?.addEventListener('input', () => updateDialectDetection(farmLoc.value));
 
   const onToggle = () => {
-    applyLanguage(currentLanguage === 'en' ? 'ha' : 'en');
+    const targetCode = detectedDialectInfo.languageCode && detectedDialectInfo.languageCode !== 'en'
+      ? detectedDialectInfo.languageCode
+      : 'ha';
+    applyLanguage(currentLanguage === 'en' ? targetCode : 'en');
   };
   toggle1?.addEventListener('click', onToggle);
   toggle2?.addEventListener('click', onToggle);
