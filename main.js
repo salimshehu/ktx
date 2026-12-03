@@ -112,7 +112,6 @@ function initSectorSlideshow() {
 
   let index = 0;
   let timer = null;
-  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function goTo(i) {
     index = (i + slides.length) % slides.length;
@@ -121,9 +120,8 @@ function initSectorSlideshow() {
   }
 
   function startAuto() {
-    if (prefersReduced) return;
     stopAuto();
-    timer = setInterval(() => goTo(index + 1), 4500);
+    timer = setInterval(() => goTo(index + 1), 4000);
   }
 
   function stopAuto() {
@@ -133,18 +131,24 @@ function initSectorSlideshow() {
     }
   }
 
-  prevBtn?.addEventListener('click', () => {
+  prevBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
     goTo(index - 1);
     startAuto();
   });
 
-  nextBtn?.addEventListener('click', () => {
+  nextBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
     goTo(index + 1);
     startAuto();
   });
 
   dots.forEach((dot) => {
-    dot.addEventListener('click', () => {
+    dot.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       goTo(Number(dot.dataset.slideTo));
       startAuto();
     });
@@ -152,6 +156,11 @@ function initSectorSlideshow() {
 
   container.addEventListener('mouseenter', stopAuto);
   container.addEventListener('mouseleave', startAuto);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopAuto();
+    else startAuto();
+  });
 
   startAuto();
 }
