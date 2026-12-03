@@ -212,6 +212,10 @@
               Register &amp; Launch Selected Service &rarr;
             </button>
             <div class="form-feedback" id="user-reg-feedback" role="status" aria-live="polite"></div>
+            <div class="form-feedback" id="hausa-lang-banner" role="region" aria-live="polite" style="display: none; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+              <span id="hausa-lang-text"></span>
+              <button type="button" class="btn-sm" id="btn-toggle-hausa">Switch to Hausa</button>
+            </div>
           </form>
         </div>
       </div>
@@ -220,8 +224,12 @@
     <!-- Active Sector Workspace (Opens only when a sector is selected) -->
     <section class="section section--sage" id="active-sector-panel" hidden aria-live="polite">
       <div class="container">
-        <div style="display: flex; justify-content: flex-end; margin-bottom: 1rem;">
-          <button type="button" class="btn-sm" id="close-sector-panel-btn">Close Workspace &times;</button>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem;">
+          <div id="farms-lang-banner" style="display: none; align-items: center; gap: 0.75rem; flex-wrap: wrap; background: #ffffff; border: 1px solid var(--accent-pine); border-radius: 4px; padding: 0.45rem 0.75rem; font-size: 0.84rem; color: var(--accent-pine);">
+            <span id="farms-lang-text"></span>
+            <button type="button" class="btn-sm" id="btn-toggle-hausa-ws">Switch to Hausa</button>
+          </div>
+          <button type="button" class="btn-sm" id="close-sector-panel-btn" style="margin-left: auto;">Close Workspace &times;</button>
         </div>
 
         <!-- farmS Workspace -->
@@ -249,7 +257,7 @@
 
           <div class="hub-grid">
             <form class="hub-card" id="farm-reg-form" novalidate>
-              <h2 style="font-size: 1.25rem;">Register Farmer &amp; Farm</h2>
+              <h2 style="font-size: 1.25rem;" data-i18n="farmRegTitle">Register Farmer &amp; Farm</h2>
               <div class="form-row">
                 <div class="form-field">
                   <label for="farm-farmer-name">Farmer Full Name</label>

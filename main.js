@@ -4,10 +4,13 @@
 
 import { recommendBestCrop } from '/cropAdvisor.js';
 import { getNavigationGuidance } from '/fieldNavigator.js';
+import { detectNorthernHausa, UI_TRANSLATIONS } from '/hausaLocalization.js';
 
 const API_BASE = '/api';
 const CACHE_KEY = 'farms_offline_cache_v1';
 const SYNC_QUEUE_KEY = 'farms_sync_queue_v1';
+let currentLanguage = 'en';
+let detectedDialectInfo = { isNorthern: false, state: null, dialect: null, greeting: null };
 
 document.addEventListener('DOMContentLoaded', () => {
   registerServiceWorker();
@@ -15,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initMobileNav();
   initSectorSlideshow();
   const sectorApi = initSectorToggles();
+  initHausaLocalization();
   initUserRegistration(sectorApi);
   initFarmerHub();
   initSectorPreviews();
@@ -188,6 +192,78 @@ function initSectorToggles() {
   return { openSector };
 }
 
+function applyLanguage(lang) {
+  currentLanguage = lang;
+  const dict = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.en;
+
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.dataset.i18n;
+    if (dict[key]) el.textContent = dict[key];
+  });
+
+  const farmSubmit = document.getElementById('farm-submit-btn');
+  if (farmSubmit) farmSubmit.textContent = dict.farmSubmit;
+  const insightsH = document.querySelector('#farm-insights-panel h2');
+  if (insightsH) insightsH.textContent = dict.insightsTitle;
+  const obsH = document.querySelector('#obs-navigator-card h2');
+  if (obsH) obsH.textContent = dict.obsTitle;
+  const btnGps = document.getElementById('btn-obs-gps');
+  if (btnGps) btnGps.textContent = dict.takeMeThere;
+  const btnSim = document.getElementById('btn-obs-sim');
+  if (btnSim) btnSim.textContent = dict.simWalkStep;
+  const btnRes = document.getElementById('btn-obs-resolve');
+  if (btnRes) btnRes.textContent = dict.markResolved;
+
+  const dialectLabel = detectedDialectInfo.dialect || 'Hausa';
+  const toggleText = lang === 'ha' ? 'Switch to English' : `Switch to Hausa (${dialectLabel})`;
+  const b1 = document.getElementById('btn-toggle-hausa');
+  const b2 = document.getElementById('btn-toggle-hausa-ws');
+  if (b1) b1.textContent = toggleText;
+  if (b2) b2.textContent = toggleText;
+}
+
+function updateDialectDetection(locationStr) {
+  const info = detectNorthernHausa(locationStr);
+  detectedDialectInfo = info;
+
+  const regBanner = document.getElementById('hausa-lang-banner');
+  const regText = document.getElementById('hausa-lang-text');
+  const wsBanner = document.getElementById('farms-lang-banner');
+  const wsText = document.getElementById('farms-lang-text');
+
+  if (info.isNorthern) {
+    const msg = `Northern State detected (${info.state} · Dialect: ${info.dialect}). ${info.greeting}`;
+    if (regBanner && regText) {
+      regText.textContent = msg;
+      regBanner.style.display = 'flex';
+    }
+    if (wsBanner && wsText) {
+      wsText.textContent = `${info.state} (${info.dialect})`;
+      wsBanner.style.display = 'flex';
+    }
+    applyLanguage(currentLanguage);
+  } else {
+    if (regBanner) regBanner.style.display = 'none';
+    if (wsBanner) wsBanner.style.display = 'none';
+  }
+}
+
+function initHausaLocalization() {
+  const userLoc = document.getElementById('user-location');
+  const farmLoc = document.getElementById('farm-location');
+  const toggle1 = document.getElementById('btn-toggle-hausa');
+  const toggle2 = document.getElementById('btn-toggle-hausa-ws');
+
+  userLoc?.addEventListener('input', () => updateDialectDetection(userLoc.value));
+  farmLoc?.addEventListener('input', () => updateDialectDetection(farmLoc.value));
+
+  const onToggle = () => {
+    applyLanguage(currentLanguage === 'en' ? 'ha' : 'en');
+  };
+  toggle1?.addEventListener('click', onToggle);
+  toggle2?.addEventListener('click', onToggle);
+}
+
 function initUserRegistration(sectorApi) {
   const form = document.getElementById('user-reg-form');
   const feedback = document.getElementById('user-reg-feedback');
@@ -211,6 +287,7 @@ function initUserRegistration(sectorApi) {
     if (fLoc && !fLoc.value) fLoc.value = user.location || '';
     if (fIdType && user.id_type) fIdType.value = user.id_type;
     if (fIdNum && !fIdNum.value) fIdNum.value = user.id_number || '';
+    if (user.location) updateDialectDetection(user.location);
   }
 
   form.addEventListener('submit', async (e) => {
@@ -233,7 +310,16 @@ function initUserRegistration(sectorApi) {
       const res = await fetch(`${API_BASE}/users/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ full_name, phone_number, email, location, id_type, id_number, selected_services }),
+        body: JSON.stringify({
+          full_name,
+          phone_number,
+          email,
+          location,
+          id_type,
+          id_number,
+          selected_services,
+          preferred_language: currentLanguage,
+        }),
       });
       if (res.ok) {
         const data = await res.json();

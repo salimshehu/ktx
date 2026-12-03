@@ -118,12 +118,17 @@ export async function initDatabase() {
   await pool.query(`
     ALTER TABLE divisions
     ADD COLUMN IF NOT EXISTS lead_role TEXT NOT NULL DEFAULT 'Field Engineering Team';
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS hausa_dialect TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS preferred_language TEXT NOT NULL DEFAULT 'en';
     ALTER TABLE farms
     ADD COLUMN IF NOT EXISTS phone_number TEXT NOT NULL DEFAULT '',
     ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT '',
     ADD COLUMN IF NOT EXISTS id_type TEXT NOT NULL DEFAULT 'NIN',
     ADD COLUMN IF NOT EXISTS id_number TEXT NOT NULL DEFAULT '',
-    ADD COLUMN IF NOT EXISTS id_verification_status TEXT NOT NULL DEFAULT 'pending';
+    ADD COLUMN IF NOT EXISTS id_verification_status TEXT NOT NULL DEFAULT 'pending',
+    ADD COLUMN IF NOT EXISTS hausa_dialect TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS preferred_language TEXT NOT NULL DEFAULT 'en';
   `);
 
   const { rows: farmCount } = await pool.query('SELECT COUNT(*)::int AS count FROM farms');

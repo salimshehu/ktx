@@ -1,4 +1,4 @@
-const CACHE_NAME = 'farms-offline-v2';
+const CACHE_NAME = 'farms-offline-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   '/main.js',
   '/cropAdvisor.js',
   '/fieldNavigator.js',
+  '/hausaLocalization.js',
 ];
 
 self.addEventListener('install', (event) => {

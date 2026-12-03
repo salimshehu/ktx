@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool, initDatabase } from './db.js';
 import { recommendCropForPolygon, recommendCropForFarm } from './cropAdvisor.js';
+import { detectNorthernHausa } from '../hausaLocalization.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -422,6 +423,10 @@ const server = http.createServer(async (req, res) => {
       await sendStaticFile(res, 'fieldNavigator.js', 200, secHeaders);
       return;
     }
+    if (req.method === 'GET' && url.pathname === '/hausaLocalization.js') {
+      await sendStaticFile(res, 'hausaLocalization.js', 200, secHeaders);
+      return;
+    }
     if (req.method === 'GET' && url.pathname === '/sw.js') {
       await sendStaticFile(res, 'sw.js', 200, secHeaders);
       return;
@@ -505,13 +510,16 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      const langInfo = detectNorthernHausa(location);
+      const preferredLanguage = body.preferred_language === 'ha' ? 'ha' : 'en';
+
       const { rows } = await pool.query(
-        `INSERT INTO users (full_name, phone_number, email, location, id_type, id_number, id_verification_status, selected_services)
-         VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7::jsonb)
-         RETURNING id, full_name, phone_number, email, location, id_type, id_verification_status, selected_services, created_at`,
-        [fullName, phoneNumber, email, location, idType, idNumber, JSON.stringify(selectedServices)]
+        `INSERT INTO users (full_name, phone_number, email, location, id_type, id_number, id_verification_status, selected_services, hausa_dialect, preferred_language)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7::jsonb, $8, $9)
+         RETURNING id, full_name, phone_number, email, location, id_type, id_verification_status, selected_services, hausa_dialect, preferred_language, created_at`,
+        [fullName, phoneNumber, email, location, idType, idNumber, JSON.stringify(selectedServices), langInfo.dialect || '', preferredLanguage]
       );
-      sendJson(res, 201, { user: rows[0], status: 'registered' }, secHeaders);
+      sendJson(res, 201, { user: rows[0], language_detection: langInfo, status: 'registered' }, secHeaders);
       return;
     }
 
@@ -547,13 +555,16 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      const langInfo = detectNorthernHausa(location);
+      const preferredLanguage = body.preferred_language === 'ha' ? 'ha' : 'en';
+
       const { rows } = await pool.query(
-        `INSERT INTO farms (farmer_name, contact, phone_number, location, id_type, id_number, id_verification_status, farm_name, crop_type, plan_tier, coordinates, area_hectares)
-         VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10::jsonb, $11)
-         RETURNING id, farm_name, crop_type, plan_tier, location, id_type, id_verification_status, coordinates, area_hectares`,
-        [farmerName, phoneNumber, phoneNumber, location, idType, idNumber, farmName, cropType, planTier, JSON.stringify(coordinates), areaHectares]
+        `INSERT INTO farms (farmer_name, contact, phone_number, location, id_type, id_number, id_verification_status, farm_name, crop_type, plan_tier, coordinates, area_hectares, hausa_dialect, preferred_language)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10::jsonb, $11, $12, $13)
+         RETURNING id, farm_name, crop_type, plan_tier, location, id_type, id_verification_status, hausa_dialect, preferred_language, coordinates, area_hectares`,
+        [farmerName, phoneNumber, phoneNumber, location, idType, idNumber, farmName, cropType, planTier, JSON.stringify(coordinates), areaHectares, langInfo.dialect || '', preferredLanguage]
       );
-      sendJson(res, 201, { farm: rows[0], status: 'registered' }, secHeaders);
+      sendJson(res, 201, { farm: rows[0], language_detection: langInfo, status: 'registered' }, secHeaders);
       return;
     }
 
