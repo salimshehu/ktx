@@ -1312,6 +1312,20 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/mobile/links') {
+      sendJson(
+        res,
+        200,
+        {
+          google_play_url: process.env.GOOGLE_PLAY_URL || '',
+          app_store_url: process.env.APP_STORE_URL || '',
+          pwa_manifest: '/manifest.webmanifest',
+        },
+        secHeaders
+      );
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/ai/config') {
       const body = await readJsonBody(req);
       const updated = updateAIConfig(body);
