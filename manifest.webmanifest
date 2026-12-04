@@ -1,0 +1,24 @@
+{
+  "name": "TX — farmS & Industrial Tech",
+  "short_name": "TX",
+  "description": "Precision agriculture, cloud satellite imagery, AI crop health, and offline field navigation.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#1B4332",
+  "background_color": "#f7f6f2",
+  "icons": [
+    {
+      "src": "/assets/ton618.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/farms.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

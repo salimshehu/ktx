@@ -1,0 +1,9 @@
+{
+  "appId": "com.txlimited.farms",
+  "appName": "TX farmS",
+  "webDir": ".",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -69,6 +69,8 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml; charset=utf-8',
   '.gif': 'image/gif',
@@ -1010,6 +1012,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/sw.js') {
       await sendStaticFile(res, 'sw.js', 200, secHeaders);
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/manifest.webmanifest') {
+      await sendStaticFile(res, 'manifest.webmanifest', 200, secHeaders);
       return;
     }
     if (req.method === 'GET' && /^\/assets\/((farms|vmines|biotx|techx)\.jpg|ton618\.svg|ton618_sketch\.gif)$/.test(url.pathname)) {
