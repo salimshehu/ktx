@@ -88,7 +88,7 @@ function applyAdminPrivilegesToUI() {
 
   const superPanel = document.getElementById('super-admin-panel');
   if (superPanel) {
-    superPanel.style.display = isSuperAdmin() ? 'block' : 'none';
+    superPanel.style.display = 'none';
   }
 
   const overviewTab = document.getElementById('partition-tab-overview');
@@ -105,7 +105,7 @@ function applyAdminPrivilegesToUI() {
 
   const usersPanel = document.getElementById('overview-users-panel');
   if (usersPanel) {
-    usersPanel.style.display = isSuperAdmin() || hasPriv('view_overview') ? 'block' : 'none';
+    usersPanel.style.display = 'none';
   }
 
   const telForm = document.getElementById('sec-telemetry-form');
