@@ -6,6 +6,7 @@ let cachedAdmins = [];
 
 const SECTOR_PRIV_MAP = {
   agriculture: 'view_farms',
+  logistics: 'view_mining',
   mining: 'view_mining',
   biotech: 'view_biotech',
   aiml: 'view_aiml',

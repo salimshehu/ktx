@@ -25,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initSectorPreviews();
   initReviews();
   initMobileAppDownload();
+  initTlogTRideConsole();
 });
 
 function registerServiceWorker() {
@@ -282,7 +283,7 @@ function initHausaLocalization() {
 function initUserRegistration(sectorApi) {
   const SERVICE_TO_WORKSPACE = {
     farmS: 'farms-workspace',
-    Vmines: 'vmines-workspace',
+    Tlog: 'tlog-workspace',
     Biotx: 'biotx-workspace',
     techx: 'techx-workspace',
   };
@@ -391,34 +392,45 @@ function initUserRegistration(sectorApi) {
   });
 }
 
-/* Interactive Previews & Simulators for Vmines, techx, and Biotx */
+/* Interactive Previews & Simulators for Tlog (T-Ride), techx, and Biotx */
 function initSectorPreviews() {
-  const vminesData = {
-    xrf: { v1: '94.2%', s1: 'Ore-grade classification', b1: 94 },
-    radar: { v1: '0.4 mm', s1: 'Pit-wall radar sensitivity', b1: 98 },
-    fleet: { v1: '99.4%', s1: 'Autonomous dispatch uptime', b1: 99 },
+  const tlogRates = {
+    passenger: { base: 700, perKm: 220, speed: 38, label: 'T-Ride Passenger fare' },
+    cargo: { base: 1800, perKm: 420, speed: 30, label: 'T-Ride Cargo freight' },
+    express: { base: 1100, perKm: 300, speed: 45, label: 'T-Ride Express parcel' },
   };
-  document.querySelectorAll('[data-vmines]').forEach((btn) => {
+  let activeTlogMode = 'passenger';
+  const distanceSlider = document.getElementById('tl-distance-slider');
+
+  function updateTlogPreview() {
+    const dist = Number(distanceSlider?.value || 8);
+    const rate = tlogRates[activeTlogMode] || tlogRates.passenger;
+    const fare = Math.round(rate.base + dist * rate.perKm);
+    const eta = Math.max(4, Math.round((dist / rate.speed) * 60 + 3));
+    const dVal = document.getElementById('tl-distance-val');
+    if (dVal) dVal.textContent = `${dist.toFixed(1)} km`;
+    const m1 = document.getElementById('tl-m1-val');
+    const s1 = document.getElementById('tl-m1-sub');
+    const m2 = document.getElementById('tl-m2-val');
+    if (m1) m1.textContent = `₦${fare.toLocaleString()}`;
+    if (s1) s1.textContent = rate.label;
+    if (m2) m2.textContent = `${eta} min`;
+    const bar1 = document.getElementById('tl-bar-1');
+    const bar2 = document.getElementById('tl-bar-2');
+    if (bar1) bar1.style.width = `${Math.min(100, Math.round((fare / 22000) * 100))}%`;
+    if (bar2) bar2.style.width = `${Math.min(100, Math.round((eta / 90) * 100))}%`;
+  }
+
+  document.querySelectorAll('[data-tlog]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-vmines]').forEach((b) => b.setAttribute('aria-selected', 'false'));
+      document.querySelectorAll('[data-tlog]').forEach((b) => b.setAttribute('aria-selected', 'false'));
       btn.setAttribute('aria-selected', 'true');
-      const d = vminesData[btn.dataset.vmines];
-      document.getElementById('vm-m1-val').textContent = d.v1;
-      document.getElementById('vm-m1-sub').textContent = d.s1;
-      const bar1 = document.getElementById('vm-bar-1');
-      if (bar1) bar1.style.width = `${d.b1}%`;
+      activeTlogMode = btn.dataset.tlog || 'passenger';
+      updateTlogPreview();
     });
   });
 
-  const cutoffSlider = document.getElementById('vm-cutoff-slider');
-  cutoffSlider?.addEventListener('input', () => {
-    const g = Number(cutoffSlider.value);
-    const rejected = Math.min(65, Math.round(12 + g * 11));
-    document.getElementById('vm-cutoff-val').textContent = `${g.toFixed(1)}% Cu`;
-    document.getElementById('vm-m2-val').textContent = `${rejected}%`;
-    const bar2 = document.getElementById('vm-bar-2');
-    if (bar2) bar2.style.width = `${rejected}%`;
-  });
+  distanceSlider?.addEventListener('input', updateTlogPreview);
 
   const phSlider = document.getElementById('bx-ph-slider');
   let activeBiotxMode = 'soil';
@@ -490,10 +502,10 @@ function initReviews() {
       quote: 'Walking our 14.8 ha boundary on the farmS app took ten minutes. The rain alerts and NDVI stress warnings saved our second planting.',
     },
     {
-      platform: 'Vmines',
-      author: 'Eng. Chidi Okafor',
-      role: 'Chief Mine Geologist',
-      quote: 'Vmines conveyor XRF sorting cut our waste-rock milling volume by nearly a third while giving our pit team live slope radar visibility.',
+      platform: 'Tlog',
+      author: 'Alh. Musa Abdullahi',
+      role: 'Agro-Cargo & Fleet Coordinator · Kano',
+      quote: 'Tlog and the T-Ride dispatch engine cut our farm-to-market haulage wait times to under 15 minutes with live fare and GPS tracking.',
     },
     {
       platform: 'techx',
@@ -1529,7 +1541,7 @@ function initHeroTelemetryCanvas() {
 
     const nodes = [
       { x: width * 0.26, y: height * 0.34, label: 'farmS' },
-      { x: width * 0.66, y: height * 0.28, label: 'Vmines' },
+      { x: width * 0.66, y: height * 0.28, label: 'Tlog' },
       { x: width * 0.34, y: height * 0.66, label: 'techx' },
       { x: width * 0.68, y: height * 0.62, label: 'Biotx' },
     ];
@@ -1631,6 +1643,174 @@ function initMobileAppDownload() {
     selectGuide('ios');
     document.getElementById('mobile-install-guide')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
+}
+
+function initTlogTRideConsole() {
+  const form = document.getElementById('tride-booking-form');
+  const listEl = document.getElementById('tride-dispatches-list');
+  if (!form || !listEl) return;
+
+  const presetSel = document.getElementById('tride-route-preset');
+  const pickupInput = document.getElementById('tride-pickup');
+  const dropoffInput = document.getElementById('tride-dropoff');
+  const pLatInput = document.getElementById('tride-pickup-lat');
+  const pLngInput = document.getElementById('tride-pickup-lng');
+  const dLatInput = document.getElementById('tride-dropoff-lat');
+  const dLngInput = document.getElementById('tride-dropoff-lng');
+  const quoteBtn = document.getElementById('btn-tride-quote');
+  const quoteValEl = document.getElementById('tride-quote-val');
+  const quoteSubEl = document.getElementById('tride-quote-sub');
+  const refreshBtn = document.getElementById('btn-tride-refresh');
+  const feedbackEl = document.getElementById('tride-feedback');
+
+  const PRESETS = {
+    kano: { pickup: 'Dawakin Tofa Agro Hub', dropoff: 'Kano Dawanau Grain Market', pLat: 11.9812, pLng: 8.5201, dLat: 12.045, dLng: 8.481 },
+    abuja: { pickup: 'Abuja Wuse II Terminal', dropoff: 'Garki Area 11 Hub', pLat: 9.0765, pLng: 7.4799, dLat: 9.0358, dLng: 7.4951 },
+    lagos: { pickup: 'Ikeja Logistics Hub', dropoff: 'Apapa Port Terminal', pLat: 6.6018, pLng: 3.3515, dLat: 6.4488, dLng: 3.359 },
+  };
+
+  async function refreshQuote() {
+    try {
+      const res = await fetch(`${API_BASE}/tlog/quote`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ride_type: form.ride_type.value,
+          pickup_lat: Number(pLatInput.value),
+          pickup_lng: Number(pLngInput.value),
+          dropoff_lat: Number(dLatInput.value),
+          dropoff_lng: Number(dLngInput.value),
+        }),
+      });
+      if (!res.ok) return;
+      const q = await res.json();
+      if (quoteValEl) quoteValEl.textContent = `₦${Number(q.estimated_fare_ngn).toLocaleString()} · ${q.eta_minutes} min ETA`;
+      if (quoteSubEl) quoteSubEl.textContent = `${q.service_label} · ${q.distance_km} km GPS route`;
+    } catch {
+      // ignore offline
+    }
+  }
+
+  presetSel?.addEventListener('change', () => {
+    const p = PRESETS[presetSel.value];
+    if (!p) return;
+    pickupInput.value = p.pickup;
+    dropoffInput.value = p.dropoff;
+    pLatInput.value = String(p.pLat);
+    pLngInput.value = String(p.pLng);
+    dLatInput.value = String(p.dLat);
+    dLngInput.value = String(p.dLng);
+    refreshQuote();
+  });
+
+  form.ride_type?.addEventListener('change', refreshQuote);
+  quoteBtn?.addEventListener('click', refreshQuote);
+
+  async function loadDispatches() {
+    try {
+      const res = await fetch(`${API_BASE}/tlog/dispatches`);
+      if (!res.ok) throw new Error('Failed to load');
+      const data = await res.json();
+      const rows = data.dispatches || [];
+      if (!rows.length) {
+        listEl.innerHTML = '<div class="insight-tile" style="font-size: 0.86rem;">No T-Ride dispatches yet. Book one on the left!</div>';
+        return;
+      }
+      listEl.innerHTML = rows
+        .map((d) => {
+          const nextStatus = d.status === 'dispatched' ? 'en_route' : d.status === 'en_route' ? 'completed' : null;
+          const nextLabel = d.status === 'dispatched' ? 'Mark En Route' : d.status === 'en_route' ? 'Complete' : '';
+          return `
+            <div class="insight-tile" style="display: grid; gap: 0.35rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                <span class="insight-tile__label">${escapeHtml(d.ride_type.toUpperCase())} · ${escapeHtml(d.vehicle_plate)}</span>
+                <span class="app-badge" style="padding: 0.2rem 0.55rem; font-size: 0.7rem;">${escapeHtml(d.status.toUpperCase())}</span>
+              </div>
+              <div style="font-weight: 600; font-size: 0.94rem; color: var(--ink-primary);">
+                ${escapeHtml(d.pickup_location)} &rarr; ${escapeHtml(d.dropoff_location)}
+              </div>
+              <div class="insight-tile__sub">
+                Rider: ${escapeHtml(d.rider_name)} · Captain: ${escapeHtml(d.driver_name)} · ${d.distance_km} km (${d.eta_minutes} min) · ₦${Number(d.estimated_fare_ngn).toLocaleString()}
+              </div>
+              ${
+                nextStatus
+                  ? `<div style="margin-top: 0.25rem;">
+                      <button type="button" class="btn-sm" data-tride-id="${d.id}" data-tride-next="${nextStatus}">${nextLabel}</button>
+                    </div>`
+                  : ''
+              }
+            </div>`;
+        })
+        .join('');
+
+      listEl.querySelectorAll('[data-tride-id]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.trideId;
+          const status = btn.dataset.trideNext;
+          const r = await fetch(`${API_BASE}/tlog/dispatches/${id}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status }),
+          });
+          if (r.ok) loadDispatches();
+        });
+      });
+    } catch {
+      listEl.innerHTML = '<div class="insight-tile" style="font-size: 0.86rem;">T-Ride fleet offline. Reconnect to sync dispatches.</div>';
+    }
+  }
+
+  refreshBtn?.addEventListener('click', loadDispatches);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const rider_name = form.rider_name.value.trim();
+    const phone_number = form.phone_number.value.trim();
+    const pickup_location = pickupInput.value.trim();
+    const dropoff_location = dropoffInput.value.trim();
+    if (!rider_name || !pickup_location || !dropoff_location) {
+      if (feedbackEl) {
+        feedbackEl.textContent = 'Please enter rider/shipper name, pickup, and dropoff locations.';
+        feedbackEl.classList.add('is-visible');
+      }
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/tlog/dispatches`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ride_type: form.ride_type.value,
+          rider_name,
+          phone_number,
+          pickup_location,
+          dropoff_location,
+          pickup_lat: Number(pLatInput.value),
+          pickup_lng: Number(pLngInput.value),
+          dropoff_lat: Number(dLatInput.value),
+          dropoff_lng: Number(dLngInput.value),
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (feedbackEl) {
+          feedbackEl.textContent = `Dispatched ${data.dispatch.vehicle_plate} (${data.dispatch.driver_name}) · Fare ₦${Number(data.dispatch.estimated_fare_ngn).toLocaleString()} · ETA ${data.dispatch.eta_minutes} min.`;
+          feedbackEl.classList.add('is-visible');
+        }
+        form.rider_name.value = '';
+        await loadDispatches();
+      }
+    } catch {
+      if (feedbackEl) {
+        feedbackEl.textContent = 'Unable to reach T-Ride dispatch server.';
+        feedbackEl.classList.add('is-visible');
+      }
+    }
+  });
+
+  refreshQuote();
+  loadDispatches();
 }
 
 function escapeHtml(str) {

@@ -1,6 +1,6 @@
 # TX — Host-Isolated Web Platform & PostgreSQL API
 
-Your tech solution for every sector across **farmS**, **Vmines**, **techx**, and **Biotx**.
+Your tech solution for every sector across **farmS**, **Tlog**, **techx**, and **Biotx**.
 
 ## Architecture
 - **Unified Host-Routed Server** (`backend/server.js`, default `PORT=8080`):

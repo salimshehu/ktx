@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TX — Tlog Logistics &amp; T-Ride</title>
+  <meta name="description" content="Tlog — Logistics, T-Ride passenger & cargo dispatch, live GPS fleet routing, and last-mile delivery." />
+  <link rel="icon" type="image/svg+xml" href="/assets/ton618.svg" />
+  <link rel="alternate icon" type="image/gif" href="/assets/ton618_sketch.gif" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#1B4332" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="/assets/tlog.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="index.css" />
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-mark" aria-label="TX Home">
+        <span class="brand-mark__emblem" aria-hidden="true">
+          <svg class="ton618-sketch" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path class="ton618-jet" d="M20 2L20 13M20 27L20 38" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="2 2" />
+            <g class="ton618-disk">
+              <ellipse cx="20" cy="20" rx="17" ry="6.2" transform="rotate(-24 20 20)" stroke="currentColor" stroke-width="1.25" stroke-dasharray="5 3 2 3" />
+              <ellipse cx="20" cy="20" rx="14.5" ry="5" transform="rotate(-24 20 20)" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.7" />
+            </g>
+            <g class="ton618-disk-inner">
+              <circle cx="20" cy="20" r="6.8" stroke="currentColor" stroke-width="1.35" stroke-dasharray="6 2.5" />
+            </g>
+            <circle cx="20" cy="20" r="3.4" fill="currentColor" />
+          </svg>
+        </span>
+        <span>TX</span>
+      </a>
+      <div class="header-actions" style="display: flex; gap: 0.65rem; align-items: center;">
+        <a href="/register?service=Tlog" class="btn btn--primary" id="btn-tlog-register-top" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Register for Tlog &rarr;</a>
+        <a href="/" class="btn btn--secondary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">&larr; Back to Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main style="padding-block: clamp(2.5rem, 5vw, 4rem);">
+    <div class="container" style="display: grid; gap: 2.5rem;">
+      <!-- Tlog Overview Banner -->
+      <section class="hub-card" style="padding: 0; overflow: hidden;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: center;">
+          <div style="padding: clamp(1.75rem, 3.5vw, 2.75rem);">
+            <span class="eyebrow">Logistics &amp; T-Ride Mobility // Tlog</span>
+            <h1 class="section-title" style="font-size: clamp(1.85rem, 3vw, 2.5rem); margin-top: 0.35rem;">
+              Move Smart with Tlog
+            </h1>
+            <p style="color: var(--ink-secondary); font-size: 1rem; line-height: 1.65; margin-top: 0.75rem;">
+              Powered by the <strong>T-Ride</strong> dispatch engine: on-demand passenger mobility, farm-to-market cargo haulage, express parcel routing, dynamic fare calculation, and live GPS fleet tracking.
+            </p>
+            <div style="margin-top: 1.35rem; display: flex; flex-wrap: wrap; gap: 0.75rem;">
+              <a href="#tlog-tride-console" class="btn btn--primary" style="padding: 0.85rem 1.45rem; font-size: 0.95rem;">
+                Launch T-Ride Dispatch &darr;
+              </a>
+              <a href="/register?service=Tlog" class="btn btn--secondary" id="btn-tlog-register" style="padding: 0.85rem 1.45rem; font-size: 0.95rem;">
+                Register for Tlog &rarr;
+              </a>
+            </div>
+          </div>
+          <img src="/assets/tlog.jpg" alt="Tlog smart logistics fleet and T-Ride mobility network" style="width: 100%; height: 100%; min-height: 280px; max-height: 380px; object-fit: cover;" />
+        </div>
+      </section>
+
+      <!-- Live T-Ride System Loaded Inside Tlog -->
+      <section id="tlog-tride-console" aria-labelledby="tride-console-heading">
+        <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <span class="eyebrow">T-Ride System // Live Dispatch Engine</span>
+            <h2 class="section-title" id="tride-console-heading" style="margin-top: 0.25rem;">T-Ride Ride, Cargo &amp; Fleet Dispatch</h2>
+          </div>
+          <span class="app-badge" id="tride-status-badge" style="font-family: var(--font-mono); font-size: 0.78rem;">T-Ride Engine Online</span>
+        </div>
+
+        <div class="hub-grid" style="align-items: start;">
+          <form class="hub-card" id="tride-booking-form" novalidate>
+            <h3 style="font-size: 1.2rem; margin: 0;">Book T-Ride / Cargo Dispatch</h3>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="tride-mode">T-Ride Service Mode</label>
+                <select id="tride-mode" name="ride_type">
+                  <option value="t-ride-passenger">T-Ride Passenger (Sedan / EV)</option>
+                  <option value="t-ride-cargo">T-Ride Cargo Freight (Agro &amp; Bulk)</option>
+                  <option value="t-ride-express">T-Ride Express Parcel (Same-Day)</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="tride-route-preset">Quick Route Corridor</label>
+                <select id="tride-route-preset">
+                  <option value="kano">Kano: Dawakin Tofa &rarr; Dawanau Market</option>
+                  <option value="abuja">Abuja: Wuse II &rarr; Garki Area 11</option>
+                  <option value="lagos">Lagos: Ikeja Hub &rarr; Apapa Terminal</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="tride-rider-name">Rider / Shipper Name</label>
+                <input type="text" id="tride-rider-name" name="rider_name" placeholder="Amina Bello" required />
+              </div>
+              <div class="form-field">
+                <label for="tride-phone">Phone Number</label>
+                <input type="tel" id="tride-phone" name="phone_number" placeholder="+234 803 451 9021" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="tride-pickup">Pickup Location</label>
+                <input type="text" id="tride-pickup" name="pickup_location" value="Dawakin Tofa Agro Hub" required />
+              </div>
+              <div class="form-field">
+                <label for="tride-dropoff">Dropoff Location</label>
+                <input type="text" id="tride-dropoff" name="dropoff_location" value="Kano Dawanau Grain Market" required />
+              </div>
+            </div>
+
+            <input type="hidden" id="tride-pickup-lat" name="pickup_lat" value="11.9812" />
+            <input type="hidden" id="tride-pickup-lng" name="pickup_lng" value="8.5201" />
+            <input type="hidden" id="tride-dropoff-lat" name="dropoff_lat" value="12.0450" />
+            <input type="hidden" id="tride-dropoff-lng" name="dropoff_lng" value="8.4810" />
+
+            <div class="insight-tile" id="tride-quote-box">
+              <div class="insight-tile__label">T-Ride Live Fare &amp; Route Estimate</div>
+              <div class="insight-tile__val" id="tride-quote-val" style="font-size: 1.05rem;">Click "Estimate Fare" to calculate route</div>
+              <div class="insight-tile__sub" id="tride-quote-sub">Haversine GPS distance &amp; dynamic ETA</div>
+            </div>
+
+            <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+              <button type="button" class="btn btn--secondary" id="btn-tride-quote">Estimate Fare &amp; ETA</button>
+              <button type="submit" class="btn btn--primary" id="btn-tride-dispatch">Dispatch T-Ride &rarr;</button>
+            </div>
+            <div class="form-feedback" id="tride-feedback" role="status" aria-live="polite"></div>
+          </form>
+
+          <div class="hub-card" id="tride-fleet-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+              <h3 style="font-size: 1.2rem; margin: 0;">Live T-Ride Dispatches</h3>
+              <button type="button" class="btn-sm" id="btn-tride-refresh">Refresh Fleet</button>
+            </div>
+            <div id="tride-dispatches-list" style="display: grid; gap: 0.75rem; margin-top: 0.75rem;">
+              <div class="insight-tile" style="font-size: 0.86rem; color: var(--ink-secondary);">Loading live T-Ride fleet dispatches...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tlog Logistics Services Described With Images -->
+      <section aria-labelledby="tlog-services-heading">
+        <div style="margin-bottom: 1.5rem;">
+          <span class="eyebrow">Tlog Industrial &amp; Mobility Capabilities</span>
+          <h2 class="section-title" id="tlog-services-heading" style="margin-top: 0.25rem;">Logistics &amp; T-Ride Services</h2>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
+          <article class="hub-card" style="padding: 0; overflow: hidden;">
+            <img src="/assets/tlog.jpg" alt="T-Ride passenger and fleet mobility" style="width: 100%; height: 210px; object-fit: cover;" />
+            <div style="padding: 1.25rem;">
+              <span class="eyebrow" style="font-size: 0.68rem;">Service 01</span>
+              <h3 style="font-size: 1.2rem; margin: 0.3rem 0;">T-Ride On-Demand Mobility</h3>
+              <p style="font-size: 0.88rem; color: var(--ink-secondary); line-height: 1.55;">
+                Instant passenger ride matching with verified captains, transparent NGN pricing, and live route ETA across city hubs.
+              </p>
+            </div>
+          </article>
+
+          <article class="hub-card" style="padding: 0; overflow: hidden;">
+            <img src="/assets/farms.jpg" alt="Farm-to-market cargo haulage" style="width: 100%; height: 210px; object-fit: cover;" />
+            <div style="padding: 1.25rem;">
+              <span class="eyebrow" style="font-size: 0.68rem;">Service 02</span>
+              <h3 style="font-size: 1.2rem; margin: 0.3rem 0;">Farm-to-Market Cargo Vans</h3>
+              <p style="font-size: 0.88rem; color: var(--ink-secondary); line-height: 1.55;">
+                Direct harvest pickup from farmS GPS polygons to regional grain markets and cold-chain hubs with zero middleman delay.
+              </p>
+            </div>
+          </article>
+
+          <article class="hub-card" style="padding: 0; overflow: hidden;">
+            <img src="/assets/techx.jpg" alt="GPS dispatch and route optimization" style="width: 100%; height: 210px; object-fit: cover;" />
+            <div style="padding: 1.25rem;">
+              <span class="eyebrow" style="font-size: 0.68rem;">Service 03</span>
+              <h3 style="font-size: 1.2rem; margin: 0.3rem 0;">Express Parcel &amp; Fleet Telemetry</h3>
+              <p style="font-size: 0.88rem; color: var(--ink-secondary); line-height: 1.55;">
+                Same-day parcel routing, live captain tracking, and automated status transitions from dispatch to verified delivery.
+              </p>
+            </div>
+          </article>
+        </div>
+
+        <div style="margin-top: 2rem; text-align: center;">
+          <a href="/register?service=Tlog" class="btn btn--primary" id="btn-tlog-register-bottom" style="padding: 0.9rem 1.75rem; font-size: 1rem;">
+            Register for Tlog &amp; T-Ride Now &rarr;
+          </a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

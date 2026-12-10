@@ -256,6 +256,39 @@ export async function initDatabase() {
     );
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS tlog_dispatches (
+      id SERIAL PRIMARY KEY,
+      ride_type TEXT NOT NULL DEFAULT 't-ride-passenger',
+      rider_name TEXT NOT NULL,
+      phone_number TEXT NOT NULL DEFAULT '',
+      pickup_location TEXT NOT NULL,
+      dropoff_location TEXT NOT NULL,
+      pickup_lat DOUBLE PRECISION NOT NULL,
+      pickup_lng DOUBLE PRECISION NOT NULL,
+      dropoff_lat DOUBLE PRECISION NOT NULL,
+      dropoff_lng DOUBLE PRECISION NOT NULL,
+      distance_km DOUBLE PRECISION NOT NULL DEFAULT 0,
+      eta_minutes INTEGER NOT NULL DEFAULT 15,
+      estimated_fare_ngn INTEGER NOT NULL DEFAULT 1500,
+      driver_name TEXT NOT NULL DEFAULT 'Musa Abdullahi',
+      vehicle_plate TEXT NOT NULL DEFAULT 'TRD-402-KN',
+      status TEXT NOT NULL DEFAULT 'dispatched',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  const { rows: tlogCount } = await pool.query('SELECT COUNT(*)::int AS count FROM tlog_dispatches');
+  if (tlogCount[0].count === 0) {
+    await pool.query(
+      `INSERT INTO tlog_dispatches
+        (ride_type, rider_name, phone_number, pickup_location, dropoff_location, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, distance_km, eta_minutes, estimated_fare_ngn, driver_name, vehicle_plate, status)
+       VALUES
+        ('t-ride-cargo', 'Amina Bello', '+234 803 451 9021', 'Dawakin Tofa Agro Hub', 'Kano Dawanau Grain Market', 11.9812, 8.5201, 12.045, 8.481, 8.27, 20, 5273, 'Musa Abdullahi', 'TRD-402-KN', 'en_route'),
+        ('t-ride-passenger', 'Yusuf Suleiman', '+234 809 220 1184', 'Abuja Wuse II Terminal', 'Garki Area 11 Hub', 9.0765, 7.4799, 9.0358, 7.4951, 4.82, 11, 1760, 'Chinedu Okafor', 'TRD-819-ABJ', 'dispatched')`
+    );
+  }
+
   const { rows: farmCount } = await pool.query('SELECT COUNT(*)::int AS count FROM farms');
   if (farmCount[0].count === 0) {
     const sampleCoords = [
@@ -370,26 +403,26 @@ export async function initDatabase() {
       lead_role: 'Agronomists & Hydrologists',
     },
     {
-      slug: 'mining',
-      eyebrow: 'Vmines · Mining Tech Solutions',
-      title: 'Vmines: Geological LiDAR, Ore Control & Safer Extraction',
+      slug: 'logistics',
+      eyebrow: 'Tlog · Logistics & T-Ride Mobility',
+      title: 'Tlog: T-Ride Fleet Dispatch, Cargo Routing & Last-Mile Logistics',
       description:
-        'Built with site geologists and mine planners, Vmines unifies LiDAR pit mapping, slope-stability radar, inline XRF assaying, and operator-assisted haulage dispatch.',
+        'Adopting the T-Ride mobility engine, Tlog unifies on-demand passenger rides, farm-to-market cargo vans, express parcel dispatch, and live GPS fleet routing.',
       bullets: [
-        'Continuous pit-wall millimeter radar monitored by geotechnical safety officers',
-        'Inline conveyor ore-sorting separating waste rock before primary milling',
-        'Haulage dispatch schedules tuned for operator safety and lower fuel burn',
+        'T-Ride Passenger, Cargo Freight, and Express Parcel dispatch in one unified fleet',
+        'Real-time Haversine route distance, ETA, and transparent NGN fare calculation',
+        'Automated captain matching and live dispatch status tracking across regional hubs',
       ],
-      sys_name: 'Vmines',
-      sys_status: 'ACTIVE ASSAY',
+      sys_name: 'Tlog',
+      sys_status: 'T-RIDE LIVE',
       kpis: [
-        { num: '38%', desc: 'Haulage & reagent waste reduction' },
-        { num: '< 120 ms', desc: 'Edge XRF ore-grade assay' },
-        { num: '0.4 mm', desc: 'Slope radar sensitivity' },
-        { num: '24/7', desc: 'Geotechnical monitoring' },
+        { num: '4.2 min', desc: 'Average T-Ride pickup dispatch' },
+        { num: '99.4%', desc: 'On-time cargo & parcel delivery' },
+        { num: '3 Modes', desc: 'Passenger · Cargo · Express' },
+        { num: '24/7', desc: 'Live GPS fleet telemetry' },
       ],
-      stack: ['LiDAR SLAM', 'Inline XRF', 'Slope Radar', 'Geologist Sign-Off'],
-      lead_role: 'Geologists & Mining Engineers',
+      stack: ['T-Ride Dispatch', 'GPS Routing', 'Dynamic Fare Engine', 'Last-Mile Hub'],
+      lead_role: 'Fleet Captains & Logistics Ops',
     },
     {
       slug: 'aiml',
@@ -436,6 +469,9 @@ export async function initDatabase() {
       lead_role: 'Microbiologists & Bioprocess Leads',
     },
   ];
+
+  await pool.query("DELETE FROM divisions WHERE slug = 'mining'");
+  await pool.query("UPDATE deployments SET division_slug = 'logistics' WHERE division_slug = 'mining'");
 
   for (const d of seedDivisions) {
     await pool.query(

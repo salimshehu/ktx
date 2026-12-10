@@ -29,6 +29,7 @@ import {
   DEFAULT_SYNC_INTERVAL_MS,
 } from './satelliteSync.js';
 import { getAIConfig, updateAIConfig, runUnifiedAIEngineForFarm } from './aiEngine.js';
+import { calculateTRideQuote, assignTRideDriver } from './tlogEngine.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -805,8 +806,10 @@ const server = http.createServer(async (req, res) => {
           const sectorMap = {
             agriculture: { slug: 'agriculture', name: 'farmS', priv: 'view_farms' },
             farms: { slug: 'agriculture', name: 'farmS', priv: 'view_farms' },
-            mining: { slug: 'mining', name: 'Vmines', priv: 'view_mining' },
-            vmines: { slug: 'mining', name: 'Vmines', priv: 'view_mining' },
+            logistics: { slug: 'logistics', name: 'Tlog', priv: 'view_mining' },
+            tlog: { slug: 'logistics', name: 'Tlog', priv: 'view_mining' },
+            mining: { slug: 'logistics', name: 'Tlog', priv: 'view_mining' },
+            vmines: { slug: 'logistics', name: 'Tlog', priv: 'view_mining' },
             biotech: { slug: 'biotech', name: 'Biotx', priv: 'view_biotech' },
             biotx: { slug: 'biotech', name: 'Biotx', priv: 'view_biotech' },
             aiml: { slug: 'aiml', name: 'techx', priv: 'view_aiml' },
@@ -981,7 +984,12 @@ const server = http.createServer(async (req, res) => {
       await sendStaticFile(res, 'register.html', 200, secHeaders);
       return;
     }
-    if (req.method === 'GET' && /^\/(farms|vmines|biotx|techx)(\.html)?$/.test(url.pathname)) {
+    if (req.method === 'GET' && /^\/vmines(\.html)?$/.test(url.pathname)) {
+      res.writeHead(302, { Location: '/tlog', ...secHeaders });
+      res.end();
+      return;
+    }
+    if (req.method === 'GET' && /^\/(farms|tlog|biotx|techx)(\.html)?$/.test(url.pathname)) {
       const page = url.pathname.replace(/^\//, '').replace(/\.html$/, '') + '.html';
       await sendStaticFile(res, page, 200, secHeaders);
       return;
@@ -1018,7 +1026,7 @@ const server = http.createServer(async (req, res) => {
       await sendStaticFile(res, 'manifest.webmanifest', 200, secHeaders);
       return;
     }
-    if (req.method === 'GET' && /^\/assets\/((farms|vmines|biotx|techx)\.jpg|ton618\.svg|ton618_sketch\.gif)$/.test(url.pathname)) {
+    if (req.method === 'GET' && /^\/assets\/((farms|tlog|vmines|biotx|techx)\.jpg|ton618\.svg|ton618_sketch\.gif)$/.test(url.pathname)) {
       await sendStaticFile(res, url.pathname.slice(1), 200, secHeaders);
       return;
     }
@@ -1156,7 +1164,7 @@ const server = http.createServer(async (req, res) => {
       const location = String(body.location || '').trim();
       const idType = String(body.id_type || 'NIN').trim();
       const idNumber = String(body.id_number || '').trim();
-      const allowedServices = ['farmS', 'Vmines', 'Biotx', 'techx'];
+      const allowedServices = ['farmS', 'Tlog', 'Biotx', 'techx'];
       const selectedServices = Array.isArray(body.selected_services)
         ? body.selected_services.filter((s) => allowedServices.includes(s))
         : [];
@@ -1323,6 +1331,89 @@ const server = http.createServer(async (req, res) => {
         },
         secHeaders
       );
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/tlog/dispatches') {
+      const { rows } = await pool.query('SELECT * FROM tlog_dispatches ORDER BY id DESC LIMIT 50');
+      sendJson(res, 200, { dispatches: rows }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tlog/quote') {
+      const body = await readJsonBody(req);
+      const quote = calculateTRideQuote({
+        pickupLat: body.pickup_lat,
+        pickupLng: body.pickup_lng,
+        dropoffLat: body.dropoff_lat,
+        dropoffLng: body.dropoff_lng,
+        rideType: body.ride_type,
+      });
+      sendJson(res, 200, quote, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tlog/dispatches') {
+      const body = await readJsonBody(req);
+      const riderName = String(body.rider_name || '').trim();
+      const phoneNumber = String(body.phone_number || '').trim();
+      const pickupLocation = String(body.pickup_location || '').trim();
+      const dropoffLocation = String(body.dropoff_location || '').trim();
+      const rideType = String(body.ride_type || 't-ride-passenger').trim();
+
+      if (!riderName || !pickupLocation || !dropoffLocation) {
+        sendJson(res, 400, { error: 'rider_name, pickup_location, and dropoff_location are required.' }, secHeaders);
+        return;
+      }
+
+      const pickupLat = Number.isFinite(Number(body.pickup_lat)) ? Number(body.pickup_lat) : 11.9964;
+      const pickupLng = Number.isFinite(Number(body.pickup_lng)) ? Number(body.pickup_lng) : 8.5167;
+      const dropoffLat = Number.isFinite(Number(body.dropoff_lat)) ? Number(body.dropoff_lat) : 12.0215;
+      const dropoffLng = Number.isFinite(Number(body.dropoff_lng)) ? Number(body.dropoff_lng) : 8.5542;
+
+      const quote = calculateTRideQuote({ pickupLat, pickupLng, dropoffLat, dropoffLng, rideType });
+      const { rows: countRows } = await pool.query('SELECT COUNT(*)::int AS count FROM tlog_dispatches');
+      const driver = assignTRideDriver(quote.ride_type, countRows[0].count);
+
+      const { rows } = await pool.query(
+        `INSERT INTO tlog_dispatches
+          (ride_type, rider_name, phone_number, pickup_location, dropoff_location, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, distance_km, eta_minutes, estimated_fare_ngn, driver_name, vehicle_plate, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'dispatched')
+         RETURNING *`,
+        [
+          quote.ride_type,
+          riderName,
+          phoneNumber,
+          pickupLocation,
+          dropoffLocation,
+          pickupLat,
+          pickupLng,
+          dropoffLat,
+          dropoffLng,
+          quote.distance_km,
+          quote.eta_minutes,
+          quote.estimated_fare_ngn,
+          driver.driver_name,
+          driver.vehicle_plate,
+        ]
+      );
+      sendJson(res, 201, { dispatch: rows[0], quote }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && /^\/api\/tlog\/dispatches\/\d+\/status$/.test(url.pathname)) {
+      const dispatchId = Number(url.pathname.split('/')[4]);
+      const body = await readJsonBody(req);
+      const nextStatus = ['dispatched', 'en_route', 'completed'].includes(body.status) ? body.status : 'completed';
+      const { rows } = await pool.query(
+        'UPDATE tlog_dispatches SET status = $1 WHERE id = $2 RETURNING *',
+        [nextStatus, dispatchId]
+      );
+      if (!rows.length) {
+        sendJson(res, 404, { error: 'T-Ride dispatch not found.' }, secHeaders);
+        return;
+      }
+      sendJson(res, 200, { dispatch: rows[0] }, secHeaders);
       return;
     }
 
