@@ -124,6 +124,18 @@
           </div>
         </div>
 
+        <nav class="sector-nav-bar" id="admin-partition-bar" aria-label="Admin Sector Partitions">
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+            <span class="sector-card__meta" style="margin-right: 0.35rem;">PARTITIONS:</span>
+            <button type="button" class="btn-sm" id="partition-tab-overview">Overview (Super Admin)</button>
+            <button type="button" class="btn-sm" data-enter-sector="agriculture">farmS</button>
+            <button type="button" class="btn-sm" data-enter-sector="logistics">Tlog</button>
+            <button type="button" class="btn-sm" data-enter-sector="biotech">Biotx</button>
+            <button type="button" class="btn-sm" data-enter-sector="aiml">techx</button>
+          </div>
+          <span class="sector-card__meta" id="partition-access-note">Super Admin controls all sector privileges</span>
+        </nav>
+
         <div id="admin-overview-view">
           <section class="status-grid" aria-label="System Metrics">
             <div class="stat-card">
@@ -592,6 +604,93 @@
               </div>
             </section>
           </div>
+
+          <!-- Tlog Specific: T-Ride Dispatches -->
+          <section class="panel-box" id="sec-tlog-panel" style="display: none; margin-top: 1.5rem;">
+            <div class="panel-box__head">
+              <h3 style="font-size: 1.15rem;">T-Ride Dispatches &amp; Fleet Runs</h3>
+              <span class="badge-tag" id="sec-tlog-badge">0 Dispatches</span>
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Mode &amp; Plate</th>
+                    <th>Rider &amp; Captain</th>
+                    <th>Route (Pickup &rarr; Dropoff)</th>
+                    <th>Distance &amp; Fare</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="sec-tlog-tbody">
+                  <tr><td colspan="5">Loading T-Ride dispatches...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Sector-Scoped Admin & Privilege Allocation Panel (Super Admin Only) -->
+          <section class="panel-box" id="sec-admin-panel" style="display: none; margin-top: 1.5rem; border-top: 3px solid #B85D3B;">
+            <div class="panel-box__head">
+              <div>
+                <span class="eyebrow" style="font-size: 0.7rem;">Super Admin Exclusive // Sector Privilege Allocation</span>
+                <h3 style="font-size: 1.15rem;" id="sec-admin-title">Sector Admin Panel</h3>
+              </div>
+              <span class="badge-tag" id="sec-admin-badge">0 Admins</span>
+            </div>
+
+            <form id="sec-assign-admin-form" style="display: grid; gap: 0.85rem; padding-bottom: 1.15rem; margin-bottom: 1.15rem; border-bottom: 1px solid var(--border-hairline);">
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem;">
+                <div class="form-field">
+                  <label for="sec-adm-username">Admin Username</label>
+                  <input type="text" id="sec-adm-username" placeholder="e.g. sector_lead" required />
+                </div>
+                <div class="form-field">
+                  <label for="sec-adm-fullname">Full Name</label>
+                  <input type="text" id="sec-adm-fullname" placeholder="e.g. Sadiq Bello" required />
+                </div>
+                <div class="form-field">
+                  <label for="sec-adm-function">Assigned Function</label>
+                  <input type="text" id="sec-adm-function" placeholder="e.g. Sector Lead" required />
+                </div>
+                <div class="form-field">
+                  <label for="sec-adm-password">Password (min 6 chars)</label>
+                  <input type="password" id="sec-adm-password" placeholder="••••••" required />
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label>Allocate Privileges for This Sector</label>
+                <div id="sec-adm-priv-checkboxes" style="display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.82rem;">
+                  <label><input type="checkbox" name="sec_priv" value="sector_access" checked /> Access This Sector Data</label>
+                  <label><input type="checkbox" name="sec_priv" value="manage_inquiries" checked /> Resolve Inquiries</label>
+                  <label><input type="checkbox" name="sec_priv" value="push_telemetry" /> Push Telemetry</label>
+                  <label><input type="checkbox" name="sec_priv" value="view_overview" /> View Global Overview</label>
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+                <button type="submit" class="btn btn--primary" id="sec-adm-submit-btn">Add Admin to Sector</button>
+                <div class="form-feedback" id="sec-assign-admin-feedback" role="status" aria-live="polite" style="margin: 0;"></div>
+              </div>
+            </form>
+
+            <div style="overflow-x: auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Admin</th>
+                    <th>Function &amp; Role</th>
+                    <th>Allocated Privileges</th>
+                    <th>Sector Access &amp; Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="sec-admins-tbody">
+                  <tr><td colspan="4">Loading sector admins...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </div>
     </div>

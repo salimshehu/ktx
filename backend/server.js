@@ -457,10 +457,10 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
-        // Super Admin: Manage Assigned Admins & Privileges
+        // Super Admin Exclusive: Manage Assigned Admins & Privileges
         if (req.method === 'GET' && url.pathname === '/api/admin/admins') {
-          if (!hasPrivilege('manage_admins')) {
-            sendJson(res, 403, { error: 'Super Admin privilege (manage_admins) required.' }, secHeaders);
+          if (adminAccount.role !== 'super_admin') {
+            sendJson(res, 403, { error: 'Super Admin role required to manage admins and privileges.' }, secHeaders);
             return;
           }
           const { rows } = await pool.query(
@@ -473,8 +473,8 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (req.method === 'POST' && url.pathname === '/api/admin/admins') {
-          if (!hasPrivilege('manage_admins')) {
-            sendJson(res, 403, { error: 'Super Admin privilege (manage_admins) required.' }, secHeaders);
+          if (adminAccount.role !== 'super_admin') {
+            sendJson(res, 403, { error: 'Super Admin role required to create admins and allocate privileges.' }, secHeaders);
             return;
           }
           const body = await readJsonBody(req);
@@ -482,12 +482,12 @@ const server = http.createServer(async (req, res) => {
           const fullName = String(body.full_name || '').trim();
           const password = String(body.password || '');
           const assignedFunction = String(body.assigned_function || '').trim() || 'Operations Admin';
-          const role = body.role === 'super_admin' && adminAccount.role === 'super_admin' ? 'super_admin' : 'admin';
+          const role = body.role === 'super_admin' ? 'super_admin' : 'admin';
           const rawPrivs = Array.isArray(body.privileges) ? body.privileges : [];
           const privileges =
             role === 'super_admin'
               ? ['*', ...ALL_ADMIN_PRIVILEGES]
-              : rawPrivs.filter((p) => ALL_ADMIN_PRIVILEGES.includes(p));
+              : rawPrivs.filter((p) => ALL_ADMIN_PRIVILEGES.includes(p) && p !== 'manage_admins');
 
           if (!username || !fullName || password.length < 6) {
             sendJson(res, 400, { error: 'Username, full name, and password (min 6 chars) are required.' }, secHeaders);
@@ -514,8 +514,8 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (req.method === 'PATCH' && /^\/api\/admin\/admins\/\d+$/.test(url.pathname)) {
-          if (!hasPrivilege('manage_admins')) {
-            sendJson(res, 403, { error: 'Super Admin privilege (manage_admins) required.' }, secHeaders);
+          if (adminAccount.role !== 'super_admin') {
+            sendJson(res, 403, { error: 'Super Admin role required to update admin privileges.' }, secHeaders);
             return;
           }
           const targetId = Number(url.pathname.split('/').pop());
@@ -551,8 +551,8 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (req.method === 'DELETE' && /^\/api\/admin\/admins\/\d+$/.test(url.pathname)) {
-          if (!hasPrivilege('manage_admins')) {
-            sendJson(res, 403, { error: 'Super Admin privilege (manage_admins) required.' }, secHeaders);
+          if (adminAccount.role !== 'super_admin') {
+            sendJson(res, 403, { error: 'Super Admin role required to delete admin accounts.' }, secHeaders);
             return;
           }
           const targetId = Number(url.pathname.split('/').pop());
@@ -572,8 +572,8 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (req.method === 'GET' && url.pathname === '/api/admin/audit-logs') {
-          if (!hasPrivilege('manage_admins')) {
-            sendJson(res, 403, { error: 'Super Admin privilege (manage_admins) required.' }, secHeaders);
+          if (adminAccount.role !== 'super_admin') {
+            sendJson(res, 403, { error: 'Super Admin role required to view audit logs.' }, secHeaders);
             return;
           }
           const { rows } = await pool.query(
@@ -889,6 +889,22 @@ const server = http.createServer(async (req, res) => {
             );
           }
 
+          let tlog_dispatches = [];
+          if (target.slug === 'logistics') {
+            const tlogRes = await pool.query('SELECT * FROM tlog_dispatches ORDER BY id DESC LIMIT 50');
+            tlog_dispatches = tlogRes.rows;
+          }
+
+          let sector_admins = [];
+          if (adminAccount.role === 'super_admin') {
+            const admRes = await pool.query(
+              `SELECT id, username, full_name, role, assigned_function, privileges, is_active, created_by, created_at
+               FROM admin_accounts
+               ORDER BY CASE WHEN role = 'super_admin' THEN 0 ELSE 1 END, id ASC`
+            );
+            sector_admins = admRes.rows;
+          }
+
           sendJson(
             res,
             200,
@@ -908,6 +924,7 @@ const server = http.createServer(async (req, res) => {
                 historical_records: historical_records.length,
                 satellite_imagery: satellite_imagery.length,
                 ai_reports: farm_ai_reports.length,
+                tlog_dispatches: tlog_dispatches.length,
               },
               users: await enrichUsersWithAllData(usersRes.rows),
               inquiries: inqRes.rows,
@@ -918,6 +935,8 @@ const server = http.createServer(async (req, res) => {
               historical_records,
               satellite_imagery,
               farm_ai_reports,
+              tlog_dispatches,
+              sector_admins,
             },
             secHeaders
           );

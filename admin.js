@@ -12,9 +12,13 @@ const SECTOR_PRIV_MAP = {
   aiml: 'view_aiml',
 };
 
+function isSuperAdmin() {
+  return currentAdmin?.role === 'super_admin';
+}
+
 function hasPriv(priv) {
   if (!currentAdmin) return false;
-  if (currentAdmin.role === 'super_admin') return true;
+  if (isSuperAdmin()) return true;
   const privs = Array.isArray(currentAdmin.privileges) ? currentAdmin.privileges : [];
   return privs.includes('*') || privs.includes(priv);
 }
@@ -30,8 +34,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     else await loadDashboard();
   });
   document.getElementById('back-to-sectors-btn')?.addEventListener('click', showSectorHub);
+  document.getElementById('partition-tab-overview')?.addEventListener('click', showSectorHub);
   document.getElementById('sec-telemetry-form')?.addEventListener('submit', handleSectorTelemetrySubmit);
   document.getElementById('assign-admin-form')?.addEventListener('submit', handleAssignAdminSubmit);
+  document.getElementById('sec-assign-admin-form')?.addEventListener('submit', handleSectorAssignAdminSubmit);
   document.getElementById('adm-cancel-edit-btn')?.addEventListener('click', resetAdminForm);
   document.getElementById('adm-select-all-btn')?.addEventListener('click', () => {
     document.querySelectorAll('#adm-priv-checkboxes input[name="priv"]').forEach((cb) => {
@@ -76,18 +82,30 @@ async function checkSession() {
 function applyAdminPrivilegesToUI() {
   const roleBadge = document.getElementById('admin-role-badge');
   if (roleBadge && currentAdmin) {
-    const label = currentAdmin.role === 'super_admin' ? 'SUPER ADMIN' : 'ADMIN';
+    const label = isSuperAdmin() ? 'SUPER ADMIN' : 'SECTOR ADMIN';
     roleBadge.textContent = `${label}: ${currentAdmin.user} (${currentAdmin.assigned_function || 'Operations'})`;
   }
 
   const superPanel = document.getElementById('super-admin-panel');
   if (superPanel) {
-    superPanel.style.display = hasPriv('manage_admins') ? 'block' : 'none';
+    superPanel.style.display = isSuperAdmin() ? 'block' : 'none';
+  }
+
+  const overviewTab = document.getElementById('partition-tab-overview');
+  if (overviewTab) {
+    overviewTab.style.display = isSuperAdmin() ? 'inline-flex' : 'none';
+  }
+
+  const accessNote = document.getElementById('partition-access-note');
+  if (accessNote) {
+    accessNote.textContent = isSuperAdmin()
+      ? 'Super Admin: Full access & privilege allocation across all sectors'
+      : 'Restricted to Super Admin allocated sector privileges';
   }
 
   const usersPanel = document.getElementById('overview-users-panel');
   if (usersPanel) {
-    usersPanel.style.display = hasPriv('view_overview') ? 'block' : 'none';
+    usersPanel.style.display = isSuperAdmin() || hasPriv('view_overview') ? 'block' : 'none';
   }
 
   const telForm = document.getElementById('sec-telemetry-form');
@@ -95,18 +113,25 @@ function applyAdminPrivilegesToUI() {
     telForm.style.display = hasPriv('push_telemetry') ? 'grid' : 'none';
   }
 
+  let firstAllowedSector = null;
   for (const [slug, priv] of Object.entries(SECTOR_PRIV_MAP)) {
+    if (slug === 'mining') continue;
     const card = document.querySelector(`[data-sector-card="${slug}"]`);
     const btn = card?.querySelector('[data-enter-sector]');
     const allowed = hasPriv(priv);
-    if (card) card.style.opacity = allowed ? '1' : '0.55';
+    if (allowed && !firstAllowedSector) firstAllowedSector = slug;
+    if (card) card.style.opacity = allowed ? '1' : '0.45';
     if (btn) {
       btn.disabled = !allowed;
       btn.textContent = allowed ? `Enter ${card.querySelector('h3')?.textContent} Data →` : 'Restricted (No Privilege)';
     }
-    document.querySelectorAll(`#sec-quick-switch [data-enter-sector="${slug}"]`).forEach((qBtn) => {
+    document.querySelectorAll(`#sec-quick-switch [data-enter-sector="${slug}"], #admin-partition-bar [data-enter-sector="${slug}"]`).forEach((qBtn) => {
       qBtn.style.display = allowed ? 'inline-flex' : 'none';
     });
+  }
+
+  if (!isSuperAdmin() && firstAllowedSector && !activeSectorSlug) {
+    enterSector(firstAllowedSector);
   }
 }
 
@@ -249,11 +274,16 @@ async function enterSector(slug) {
   document.getElementById('sec-view-title').textContent = `${data.sector.name} Resources`;
   document.getElementById('sec-tel-division').value = data.sector.slug;
 
-  document.querySelectorAll('#sec-quick-switch [data-enter-sector]').forEach((btn) => {
+  document.querySelectorAll('#sec-quick-switch [data-enter-sector], #admin-partition-bar [data-enter-sector]').forEach((btn) => {
     const isActive = btn.dataset.enterSector === data.sector.slug;
     btn.style.backgroundColor = isActive ? 'var(--accent-pine)' : 'transparent';
     btn.style.color = isActive ? '#ffffff' : 'var(--ink-primary)';
   });
+  const overviewTab = document.getElementById('partition-tab-overview');
+  if (overviewTab) {
+    overviewTab.style.backgroundColor = 'transparent';
+    overviewTab.style.color = 'var(--ink-primary)';
+  }
 
   const div = data.sector.division;
   if (div) {
@@ -261,7 +291,7 @@ async function enterSector(slug) {
     document.getElementById('sec-sys-status').textContent = div.sys_status;
     document.getElementById('sec-sys-desc').textContent = div.description;
     document.getElementById('sec-sys-kpis').innerHTML = (div.kpis || [])
-      .map((k) => `<span>${escapeHtml(k.label)}: <strong style="color:var(--ink-primary);">${escapeHtml(k.val)}</strong></span>`)
+      .map((k) => `<span>${escapeHtml(k.label || k.desc || '')}: <strong style="color:var(--ink-primary);">${escapeHtml(k.val || k.num || '')}</strong></span>`)
       .join('');
   }
 
@@ -280,6 +310,27 @@ async function enterSector(slug) {
     renderSectorSatellite(data.satellite_imagery || []);
   } else {
     farmsResources.style.display = 'none';
+  }
+
+  const tlogPanel = document.getElementById('sec-tlog-panel');
+  if (tlogPanel) {
+    if (data.sector.slug === 'logistics') {
+      tlogPanel.style.display = 'block';
+      renderSectorTlogDispatches(data.tlog_dispatches || []);
+    } else {
+      tlogPanel.style.display = 'none';
+    }
+  }
+
+  const secAdminPanel = document.getElementById('sec-admin-panel');
+  if (secAdminPanel) {
+    if (isSuperAdmin()) {
+      secAdminPanel.style.display = 'block';
+      document.getElementById('sec-admin-title').textContent = `${data.sector.name} — Admin & Privilege Panel`;
+      renderSectorAdmins(data.sector_admins || [], data.sector.slug);
+    } else {
+      secAdminPanel.style.display = 'none';
+    }
   }
 }
 
@@ -749,6 +800,135 @@ window.deleteAdminAccount = async function deleteAdminAccount(id) {
   const res = await fetch(`${API_BASE}/admins/${id}`, { method: 'DELETE', credentials: 'same-origin' });
   if (res.ok) await loadAdmins();
 };
+
+function renderSectorTlogDispatches(dispatches) {
+  const badge = document.getElementById('sec-tlog-badge');
+  const tbody = document.getElementById('sec-tlog-tbody');
+  if (badge) badge.textContent = `${dispatches.length} Dispatches`;
+  if (!tbody) return;
+  if (!dispatches.length) {
+    tbody.innerHTML = '<tr><td colspan="5">No T-Ride dispatches recorded yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = dispatches
+    .map(
+      (d) => `
+      <tr>
+        <td><span class="badge-tag">${escapeHtml(d.ride_type)}</span><br /><small>${escapeHtml(d.vehicle_plate)}</small></td>
+        <td><strong>${escapeHtml(d.rider_name)}</strong><br /><small>Captain: ${escapeHtml(d.driver_name)}</small></td>
+        <td>${escapeHtml(d.pickup_location)} &rarr; ${escapeHtml(d.dropoff_location)}</td>
+        <td>${d.distance_km} km (${d.eta_minutes} min)<br /><strong>₦${Number(d.estimated_fare_ngn).toLocaleString()}</strong></td>
+        <td><span class="badge-tag">${escapeHtml(String(d.status).toUpperCase())}</span></td>
+      </tr>`
+    )
+    .join('');
+}
+
+function renderSectorAdmins(admins, sectorSlug) {
+  const privKey = SECTOR_PRIV_MAP[sectorSlug];
+  const badge = document.getElementById('sec-admin-badge');
+  const tbody = document.getElementById('sec-admins-tbody');
+  if (!tbody) return;
+
+  const sectorAdmins = admins.filter((a) => {
+    if (a.role === 'super_admin') return true;
+    const privs = Array.isArray(a.privileges) ? a.privileges : [];
+    return privs.includes('*') || privs.includes(privKey);
+  });
+  if (badge) badge.textContent = `${sectorAdmins.length} Allocated`;
+
+  if (!admins.length) {
+    tbody.innerHTML = '<tr><td colspan="4">No admin accounts found.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = admins
+    .map((a) => {
+      const privs = Array.isArray(a.privileges) ? a.privileges : [];
+      const hasAccess = a.role === 'super_admin' || privs.includes('*') || privs.includes(privKey);
+      const privTags = privs.slice(0, 5).map((p) => `<span class="badge-tag">${escapeHtml(p)}</span>`).join(' ');
+      return `
+        <tr>
+          <td><strong>${escapeHtml(a.username)}</strong><br /><small>${escapeHtml(a.full_name)}</small></td>
+          <td>${escapeHtml(a.assigned_function || 'Operations')}<br /><small>${a.role === 'super_admin' ? 'SUPER ADMIN' : 'SECTOR ADMIN'}</small></td>
+          <td>${privTags || '<small>None</small>'}</td>
+          <td>
+            ${
+              a.role === 'super_admin'
+                ? '<span class="badge-tag">ALL PRIVILEGES</span>'
+                : `<div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                     <button type="button" class="btn-sm" onclick="toggleSectorPrivilege(${a.id}, '${privKey}', ${!hasAccess})">
+                       ${hasAccess ? 'Revoke Sector' : 'Grant Sector'}
+                     </button>
+                     <button type="button" class="btn-sm" onclick="deleteAdminAccount(${a.id}).then(() => enterSector('${sectorSlug}'))">Remove</button>
+                   </div>`
+            }
+          </td>
+        </tr>`;
+    })
+    .join('');
+}
+
+window.toggleSectorPrivilege = async function toggleSectorPrivilege(adminId, privKey, grant) {
+  const res = await fetch(`${API_BASE}/admins`, { credentials: 'same-origin' });
+  if (!res.ok) return;
+  const data = await res.json();
+  const target = (data.admins || []).find((a) => a.id === adminId);
+  if (!target) return;
+
+  const currentPrivs = Array.isArray(target.privileges) ? target.privileges : [];
+  const nextPrivs = grant
+    ? Array.from(new Set([...currentPrivs, privKey]))
+    : currentPrivs.filter((p) => p !== privKey);
+
+  const patchRes = await fetch(`${API_BASE}/admins/${adminId}`, {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ privileges: nextPrivs }),
+  });
+  if (patchRes.ok && activeSectorSlug) {
+    await enterSector(activeSectorSlug);
+  }
+};
+
+async function handleSectorAssignAdminSubmit(e) {
+  e.preventDefault();
+  if (!activeSectorSlug || !isSuperAdmin()) return;
+  const feedback = document.getElementById('sec-assign-admin-feedback');
+  const username = document.getElementById('sec-adm-username').value.trim().toLowerCase();
+  const full_name = document.getElementById('sec-adm-fullname').value.trim();
+  const assigned_function = document.getElementById('sec-adm-function').value.trim();
+  const password = document.getElementById('sec-adm-password').value;
+
+  const sectorPriv = SECTOR_PRIV_MAP[activeSectorSlug];
+  const privileges = [];
+  document.querySelectorAll('#sec-adm-priv-checkboxes input[name="sec_priv"]:checked').forEach((cb) => {
+    if (cb.value === 'sector_access') {
+      if (sectorPriv) privileges.push(sectorPriv);
+    } else {
+      privileges.push(cb.value);
+    }
+  });
+  if (sectorPriv && !privileges.includes(sectorPriv)) privileges.push(sectorPriv);
+
+  const res = await fetch(`${API_BASE}/admins`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, full_name, assigned_function, password, role: 'admin', privileges }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (res.ok) {
+    feedback.textContent = `Allocated "${username}" to ${activeSectorSlug} with privileges: ${privileges.join(', ')}.`;
+    feedback.classList.add('is-visible');
+    e.target.reset();
+    await enterSector(activeSectorSlug);
+  } else {
+    feedback.textContent = body.error || 'Failed to add sector admin.';
+    feedback.classList.add('is-visible');
+  }
+}
 
 function escapeHtml(str) {
   return String(str)
