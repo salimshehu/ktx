@@ -1374,6 +1374,7 @@ async function initFarmerHub() {
     e.preventDefault();
     const farmer_name = form.farmer_name.value.trim();
     const phone_number = form.phone_number.value.trim();
+    const email = form.email?.value.trim() || '';
     const location = form.location.value.trim();
     const id_type = form.id_type.value;
     const id_number = form.id_number.value.trim();
@@ -1389,7 +1390,7 @@ async function initFarmerHub() {
     }
 
     const coordinates = points.map((p) => ({ lat: p.lat, lng: p.lng }));
-    const payload = { farmer_name, phone_number, location, id_type, id_number, farm_name, crop_type, plan_tier, coordinates, area_hectares };
+    const payload = { farmer_name, phone_number, email, location, id_type, id_number, farm_name, crop_type, plan_tier, coordinates, area_hectares };
 
     try {
       const res = await fetch(`${API_BASE}/farms`, {
@@ -1399,7 +1400,11 @@ async function initFarmerHub() {
       });
       if (res.ok) {
         const saved = await res.json();
-        feedback.textContent = `Registered "${farm_name}" (${area_hectares} ha) to farmS! ${id_type} (${id_number}) queued for verification.`;
+        const alertParts = [];
+        if (saved.alerts?.sms?.sent) alertParts.push(`SMS sent to ${phone_number}`);
+        if (saved.alerts?.email?.sent) alertParts.push(`Email sent to ${email}`);
+        const alertNote = alertParts.length ? ` Alerts: ${alertParts.join(' & ')}.` : '';
+        feedback.textContent = `Registered "${farm_name}" (${area_hectares} ha) to farmS! ${id_type} (${id_number}) queued for verification.${alertNote}`;
         feedback.classList.add('is-visible');
         form.reset();
         points = [];
@@ -1662,12 +1667,80 @@ function initTlogTRideConsole() {
   const quoteSubEl = document.getElementById('tride-quote-sub');
   const refreshBtn = document.getElementById('btn-tride-refresh');
   const feedbackEl = document.getElementById('tride-feedback');
+  const receiptBoxEl = document.getElementById('tlog-receipt-box');
+
+  const sendOtpBtn = document.getElementById('btn-tlog-send-otp');
+  const verifyOtpBtn = document.getElementById('btn-tlog-verify-otp');
+  const otpInput = document.getElementById('tride-otp');
+  const otpStatusEl = document.getElementById('tride-otp-status');
+  const otpHintEl = document.getElementById('tride-otp-hint');
+  let otpVerified = false;
 
   const PRESETS = {
     kano: { pickup: 'Dawakin Tofa Agro Hub', dropoff: 'Kano Dawanau Grain Market', pLat: 11.9812, pLng: 8.5201, dLat: 12.045, dLng: 8.481 },
     abuja: { pickup: 'Abuja Wuse II Terminal', dropoff: 'Garki Area 11 Hub', pLat: 9.0765, pLng: 7.4799, dLat: 9.0358, dLng: 7.4951 },
     lagos: { pickup: 'Ikeja Logistics Hub', dropoff: 'Apapa Port Terminal', pLat: 6.6018, pLng: 3.3515, dLat: 6.4488, dLng: 3.359 },
   };
+
+  sendOtpBtn?.addEventListener('click', async () => {
+    const phone_number = form.phone_number?.value.trim() || '';
+    const email = form.email?.value.trim() || '';
+    if (!phone_number && !email) {
+      if (otpHintEl) otpHintEl.textContent = 'Enter your phone number or email first to receive an OTP.';
+      return;
+    }
+    sendOtpBtn.disabled = true;
+    try {
+      const res = await fetch(`${API_BASE}/tlog/otp/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone_number, email }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        otpVerified = false;
+        if (otpStatusEl) otpStatusEl.textContent = 'OTP Sent';
+        if (otpHintEl) {
+          otpHintEl.textContent = data.preview_otp
+            ? `OTP dispatched via SMS & Email. Sandbox preview code: ${data.preview_otp}`
+            : '6-digit OTP sent to your phone & email (valid 10 min).';
+        }
+      } else if (otpHintEl) {
+        otpHintEl.textContent = data.error || 'Could not send OTP.';
+      }
+    } catch {
+      if (otpHintEl) otpHintEl.textContent = 'Unable to reach OTP service.';
+    } finally {
+      sendOtpBtn.disabled = false;
+    }
+  });
+
+  verifyOtpBtn?.addEventListener('click', async () => {
+    const phone_number = form.phone_number?.value.trim() || '';
+    const email = form.email?.value.trim() || '';
+    const otp = otpInput?.value.trim() || '';
+    if (!otp) {
+      if (otpHintEl) otpHintEl.textContent = 'Enter the 6-digit OTP code.';
+      return;
+    }
+    const res = await fetch(`${API_BASE}/tlog/otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone_number, email, otp }),
+    });
+    const data = await res.json();
+    if (res.ok && data.verified) {
+      otpVerified = true;
+      if (otpStatusEl) {
+        otpStatusEl.textContent = 'OTP Verified';
+        otpStatusEl.style.backgroundColor = 'var(--accent-pine)';
+        otpStatusEl.style.color = '#ffffff';
+      }
+      if (otpHintEl) otpHintEl.textContent = 'Phone & email verified. You can now dispatch Tlog and pay to Paystack Escrow.';
+    } else if (otpHintEl) {
+      otpHintEl.textContent = data.error || 'Invalid OTP.';
+    }
+  });
 
   async function refreshQuote() {
     try {
@@ -1706,6 +1779,24 @@ function initTlogTRideConsole() {
   form.ride_type?.addEventListener('change', refreshQuote);
   quoteBtn?.addEventListener('click', refreshQuote);
 
+  function showEscrowReceipt(result) {
+    if (!receiptBoxEl || !result?.transaction) return;
+    const tx = result.transaction;
+    const emailSent = result.receipts?.email?.sent ? `Email (${tx.email})` : '';
+    const smsSent = result.receipts?.sms?.sent ? `SMS (${tx.phone_number})` : '';
+    const channels = [emailSent, smsSent].filter(Boolean).join(' & ');
+    receiptBoxEl.style.display = 'block';
+    receiptBoxEl.innerHTML = `
+      <div class="insight-tile__label">Paystack Escrow Receipt · ${escapeHtml(tx.reference)}</div>
+      <div style="font-weight: 600; font-size: 0.94rem; margin-top: 0.2rem;">
+        ₦${Number(tx.amount_ngn).toLocaleString()} — ${escapeHtml(String(tx.escrow_status).toUpperCase())}
+      </div>
+      <div class="insight-tile__sub" style="margin-top: 0.2rem;">
+        Transaction receipts dispatched via ${escapeHtml(channels || 'notification log')}. Funds release on delivery completion.
+      </div>
+    `;
+  }
+
   async function loadDispatches() {
     try {
       const res = await fetch(`${API_BASE}/tlog/dispatches`);
@@ -1719,12 +1810,16 @@ function initTlogTRideConsole() {
       listEl.innerHTML = rows
         .map((d) => {
           const nextStatus = d.status === 'dispatched' ? 'en_route' : d.status === 'en_route' ? 'completed' : null;
-          const nextLabel = d.status === 'dispatched' ? 'Mark En Route' : d.status === 'en_route' ? 'Complete' : '';
+          const nextLabel = d.status === 'dispatched' ? 'Mark En Route' : d.status === 'en_route' ? 'Complete & Release Escrow' : '';
+          const payStatus = d.payment_status || 'unpaid';
           return `
             <div class="insight-tile" style="display: grid; gap: 0.35rem;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
                 <span class="insight-tile__label">${escapeHtml(d.ride_type.toUpperCase())} · ${escapeHtml(d.vehicle_plate)}</span>
-                <span class="app-badge" style="padding: 0.2rem 0.55rem; font-size: 0.7rem;">${escapeHtml(d.status.toUpperCase())}</span>
+                <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                  <span class="app-badge" style="padding: 0.2rem 0.55rem; font-size: 0.7rem;">${escapeHtml(d.status.toUpperCase())}</span>
+                  <span class="app-badge" style="padding: 0.2rem 0.55rem; font-size: 0.7rem;">${escapeHtml(payStatus.toUpperCase())}</span>
+                </div>
               </div>
               <div style="font-weight: 600; font-size: 0.94rem; color: var(--ink-primary);">
                 ${escapeHtml(d.pickup_location)} &rarr; ${escapeHtml(d.dropoff_location)}
@@ -1732,16 +1827,57 @@ function initTlogTRideConsole() {
               <div class="insight-tile__sub">
                 Rider: ${escapeHtml(d.rider_name)} · Captain: ${escapeHtml(d.driver_name)} · ${d.distance_km} km (${d.eta_minutes} min) · ₦${Number(d.estimated_fare_ngn).toLocaleString()}
               </div>
-              ${
-                nextStatus
-                  ? `<div style="margin-top: 0.25rem;">
-                      <button type="button" class="btn-sm" data-tride-id="${d.id}" data-tride-next="${nextStatus}">${nextLabel}</button>
-                    </div>`
-                  : ''
-              }
+              <div style="margin-top: 0.25rem; display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                ${
+                  payStatus === 'unpaid'
+                    ? `<button type="button" class="btn-sm" data-escrow-id="${d.id}" data-escrow-email="${escapeHtml(d.email || '')}" data-escrow-phone="${escapeHtml(d.phone_number || '')}">Pay to Escrow (Paystack)</button>`
+                    : ''
+                }
+                ${
+                  nextStatus
+                    ? `<button type="button" class="btn-sm" data-tride-id="${d.id}" data-tride-next="${nextStatus}">${nextLabel}</button>`
+                    : ''
+                }
+              </div>
             </div>`;
         })
         .join('');
+
+      listEl.querySelectorAll('[data-escrow-id]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          btn.textContent = 'Processing Paystack Escrow...';
+          try {
+            const initRes = await fetch(`${API_BASE}/tlog/escrow/initialize`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                dispatch_id: Number(btn.dataset.escrowId),
+                email: btn.dataset.escrowEmail || form.email?.value.trim(),
+                phone_number: btn.dataset.escrowPhone || form.phone_number?.value.trim(),
+              }),
+            });
+            const initData = await initRes.json();
+            if (!initRes.ok) throw new Error(initData.error || 'Escrow init failed');
+            if (initData.authorization_url) {
+              window.open(initData.authorization_url, '_blank', 'noopener');
+            }
+            const verRes = await fetch(`${API_BASE}/tlog/escrow/verify`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ reference: initData.reference }),
+            });
+            const verData = await verRes.json();
+            if (verRes.ok) {
+              showEscrowReceipt(verData);
+              await loadDispatches();
+            }
+          } catch {
+            btn.disabled = false;
+            btn.textContent = 'Pay to Escrow (Paystack)';
+          }
+        });
+      });
 
       listEl.querySelectorAll('[data-tride-id]').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -1752,7 +1888,14 @@ function initTlogTRideConsole() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status }),
           });
-          if (r.ok) loadDispatches();
+          if (r.ok) {
+            const rData = await r.json();
+            if (rData.release_receipts && receiptBoxEl) {
+              receiptBoxEl.style.display = 'block';
+              receiptBoxEl.innerHTML = `<div class="insight-tile__label">Escrow Released</div><div class="insight-tile__sub">Delivery completed &amp; escrow release Email + SMS receipts sent.</div>`;
+            }
+            await loadDispatches();
+          }
         });
       });
     } catch {
@@ -1766,6 +1909,8 @@ function initTlogTRideConsole() {
     e.preventDefault();
     const rider_name = form.rider_name.value.trim();
     const phone_number = form.phone_number.value.trim();
+    const email = form.email?.value.trim() || '';
+    const otp = otpInput?.value.trim() || '';
     const pickup_location = pickupInput.value.trim();
     const dropoff_location = dropoffInput.value.trim();
     if (!rider_name || !pickup_location || !dropoff_location) {
@@ -1784,6 +1929,9 @@ function initTlogTRideConsole() {
           ride_type: form.ride_type.value,
           rider_name,
           phone_number,
+          email,
+          otp,
+          otp_verified: otpVerified,
           pickup_location,
           dropoff_location,
           pickup_lat: Number(pLatInput.value),
@@ -1792,14 +1940,17 @@ function initTlogTRideConsole() {
           dropoff_lng: Number(dLngInput.value),
         }),
       });
+      const data = await res.json();
       if (res.ok) {
-        const data = await res.json();
         if (feedbackEl) {
-          feedbackEl.textContent = `Dispatched ${data.dispatch.vehicle_plate} (${data.dispatch.driver_name}) · Fare ₦${Number(data.dispatch.estimated_fare_ngn).toLocaleString()} · ETA ${data.dispatch.eta_minutes} min.`;
+          feedbackEl.textContent = `Dispatched ${data.dispatch.vehicle_plate} (${data.dispatch.driver_name}) · Fare ₦${Number(data.dispatch.estimated_fare_ngn).toLocaleString()} · ETA ${data.dispatch.eta_minutes} min. Click "Pay to Escrow (Paystack)" to fund escrow & receive Email/SMS receipts.`;
           feedbackEl.classList.add('is-visible');
         }
         form.rider_name.value = '';
         await loadDispatches();
+      } else if (feedbackEl) {
+        feedbackEl.textContent = data.error || 'OTP verification required before dispatch.';
+        feedbackEl.classList.add('is-visible');
       }
     } catch {
       if (feedbackEl) {

@@ -107,9 +107,27 @@
                 <input type="text" id="tride-rider-name" name="rider_name" placeholder="Amina Bello" required />
               </div>
               <div class="form-field">
-                <label for="tride-phone">Phone Number</label>
-                <input type="tel" id="tride-phone" name="phone_number" placeholder="+234 803 451 9021" />
+                <label for="tride-phone">Phone Number (OTP &amp; SMS Receipts)</label>
+                <input type="tel" id="tride-phone" name="phone_number" placeholder="+234 803 451 9021" required />
               </div>
+            </div>
+
+            <div class="form-field">
+              <label for="tride-email">Email Address (OTP &amp; Escrow Receipts)</label>
+              <input type="email" id="tride-email" name="email" placeholder="amina@enterprise.com" required />
+            </div>
+
+            <div class="insight-tile" style="display: grid; gap: 0.65rem; border-left: 3px solid var(--accent-pine);">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                <span class="insight-tile__label">Tlog User OTP Verification</span>
+                <span class="app-badge" id="tride-otp-status" style="padding: 0.2rem 0.55rem; font-size: 0.7rem;">OTP Required</span>
+              </div>
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+                <button type="button" class="btn-sm" id="btn-tlog-send-otp">Send OTP (SMS &amp; Email)</button>
+                <input type="text" id="tride-otp" name="otp" placeholder="6-digit OTP" maxlength="6" style="max-width: 130px; padding: 0.4rem 0.6rem; border: 1px solid var(--border-strong); border-radius: 4px;" />
+                <button type="button" class="btn-sm" id="btn-tlog-verify-otp">Verify OTP</button>
+              </div>
+              <div class="insight-tile__sub" id="tride-otp-hint">Request a 6-digit OTP to verify your phone/email before dispatch.</div>
             </div>
 
             <div class="form-row">
@@ -143,9 +161,10 @@
 
           <div class="hub-card" id="tride-fleet-panel">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-              <h3 style="font-size: 1.2rem; margin: 0;">Live Tlog Dispatches</h3>
+              <h3 style="font-size: 1.2rem; margin: 0;">Live Tlog Dispatches &amp; Paystack Escrow</h3>
               <button type="button" class="btn-sm" id="btn-tride-refresh">Refresh Fleet</button>
             </div>
+            <div id="tlog-receipt-box" class="insight-tile" style="display: none; margin-top: 0.75rem; border-left: 3px solid var(--accent-pine);"></div>
             <div id="tride-dispatches-list" style="display: grid; gap: 0.75rem; margin-top: 0.75rem;">
               <div class="insight-tile" style="font-size: 0.86rem; color: var(--ink-secondary);">Loading live Tlog fleet dispatches...</div>
             </div>

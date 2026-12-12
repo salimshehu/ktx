@@ -274,6 +274,56 @@ export async function initDatabase() {
       driver_name TEXT NOT NULL DEFAULT 'Musa Abdullahi',
       vehicle_plate TEXT NOT NULL DEFAULT 'TRD-402-KN',
       status TEXT NOT NULL DEFAULT 'dispatched',
+      email TEXT NOT NULL DEFAULT '',
+      otp_verified BOOLEAN NOT NULL DEFAULT false,
+      payment_status TEXT NOT NULL DEFAULT 'unpaid',
+      escrow_ref TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    ALTER TABLE farms ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
+    ALTER TABLE tlog_dispatches
+      ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS otp_verified BOOLEAN NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid',
+      ADD COLUMN IF NOT EXISTS escrow_ref TEXT NOT NULL DEFAULT '';
+
+    CREATE TABLE IF NOT EXISTS notification_logs (
+      id SERIAL PRIMARY KEY,
+      sector TEXT NOT NULL DEFAULT 'farmS',
+      channel TEXT NOT NULL,
+      recipient TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      subject TEXT NOT NULL DEFAULT '',
+      message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'sent',
+      metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS tlog_otps (
+      id SERIAL PRIMARY KEY,
+      phone_number TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      otp_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      verified BOOLEAN NOT NULL DEFAULT false,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS tlog_escrow_transactions (
+      id SERIAL PRIMARY KEY,
+      dispatch_id INTEGER NOT NULL REFERENCES tlog_dispatches(id) ON DELETE CASCADE,
+      reference TEXT UNIQUE NOT NULL,
+      email TEXT NOT NULL,
+      phone_number TEXT NOT NULL DEFAULT '',
+      amount_ngn INTEGER NOT NULL,
+      amount_kobo INTEGER NOT NULL,
+      provider TEXT NOT NULL DEFAULT 'paystack',
+      escrow_status TEXT NOT NULL DEFAULT 'pending',
+      verified_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);

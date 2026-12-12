@@ -30,6 +30,15 @@ import {
 } from './satelliteSync.js';
 import { getAIConfig, updateAIConfig, runUnifiedAIEngineForFarm } from './aiEngine.js';
 import { calculateTRideQuote, assignTRideDriver } from './tlogEngine.js';
+import {
+  sendFarmServiceAlerts,
+  generateAndSendTlogOtp,
+  verifyTlogOtp,
+  initializePaystackEscrow,
+  verifyPaystackEscrowAndSendReceipts,
+  sendEmailAlert,
+  sendSmsAlert,
+} from './notifications.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -1237,6 +1246,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const farmerName = String(body.farmer_name || '').trim();
       const phoneNumber = String(body.phone_number || body.contact || '').trim();
+      const email = String(body.email || '').trim();
       const location = String(body.location || '').trim();
       const idType = String(body.id_type || 'NIN').trim();
       const idNumber = String(body.id_number || '').trim();
@@ -1261,13 +1271,19 @@ const server = http.createServer(async (req, res) => {
       const encryptedId = encryptSensitiveField(idNumber);
 
       const { rows } = await pool.query(
-        `INSERT INTO farms (farmer_name, contact, phone_number, location, id_type, id_number, id_verification_status, farm_name, crop_type, plan_tier, coordinates, area_hectares, hausa_dialect, preferred_language)
-         VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10::jsonb, $11, $12, $13)
-         RETURNING id, farm_name, crop_type, plan_tier, location, id_type, id_verification_status, hausa_dialect, preferred_language, coordinates, area_hectares`,
-        [farmerName, phoneNumber, phoneNumber, location, idType, encryptedId, farmName, cropType, planTier, JSON.stringify(coordinates), areaHectares, langInfo.dialect || '', preferredLanguage]
+        `INSERT INTO farms (farmer_name, contact, phone_number, email, location, id_type, id_number, id_verification_status, farm_name, crop_type, plan_tier, coordinates, area_hectares, hausa_dialect, preferred_language)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $11::jsonb, $12, $13, $14)
+         RETURNING id, farm_name, crop_type, plan_tier, phone_number, email, location, id_type, id_verification_status, hausa_dialect, preferred_language, coordinates, area_hectares`,
+        [farmerName, phoneNumber, phoneNumber, email, location, idType, encryptedId, farmName, cropType, planTier, JSON.stringify(coordinates), areaHectares, langInfo.dialect || '', preferredLanguage]
       );
       runUnifiedAIEngineForFarm(pool, rows[0].id).catch(() => {});
-      sendJson(res, 201, { farm: rows[0], language_detection: langInfo, status: 'registered' }, secHeaders);
+      const alerts = await sendFarmServiceAlerts(pool, {
+        farm: rows[0],
+        eventType: 'farm_registered',
+        title: 'Farm Registered & AI Monitoring Active',
+        summary: `${farmName} (${areaHectares} ha, ${cropType}) is now monitored by farmS satellite & weather alerts.`,
+      });
+      sendJson(res, 201, { farm: rows[0], language_detection: langInfo, alerts, status: 'registered' }, secHeaders);
       return;
     }
 
@@ -1313,7 +1329,16 @@ const server = http.createServer(async (req, res) => {
         [farmId, title, obsType, severity, notes, lat, lng]
       );
       runUnifiedAIEngineForFarm(pool, farmId).catch(() => {});
-      sendJson(res, 201, { observation: rows[0] }, secHeaders);
+      const { rows: fRows } = await pool.query('SELECT * FROM farms WHERE id = $1', [farmId]);
+      const alerts = fRows.length
+        ? await sendFarmServiceAlerts(pool, {
+            farm: fRows[0],
+            eventType: 'observation_created',
+            title: `Field Observation (${severity.toUpperCase()}): ${title}`,
+            summary: notes || `New ${obsType} alert logged at (${lat.toFixed(4)}, ${lng.toFixed(4)}).`,
+          })
+        : null;
+      sendJson(res, 201, { observation: rows[0], alerts }, secHeaders);
       return;
     }
 
@@ -1330,7 +1355,16 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       runUnifiedAIEngineForFarm(pool, farmId).catch(() => {});
-      sendJson(res, 200, { observation: rows[0] }, secHeaders);
+      const { rows: fRows } = await pool.query('SELECT * FROM farms WHERE id = $1', [farmId]);
+      const alerts = fRows.length
+        ? await sendFarmServiceAlerts(pool, {
+            farm: fRows[0],
+            eventType: 'observation_resolved',
+            title: `Observation Resolved: ${rows[0].title}`,
+            summary: `Issue "${rows[0].title}" marked resolved on ${fRows[0].farm_name}.`,
+          })
+        : null;
+      sendJson(res, 200, { observation: rows[0], alerts }, secHeaders);
       return;
     }
 
@@ -1350,6 +1384,39 @@ const server = http.createServer(async (req, res) => {
         },
         secHeaders
       );
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/farms/alerts') {
+      const { rows } = await pool.query(
+        "SELECT * FROM notification_logs WHERE sector = 'farmS' ORDER BY id DESC LIMIT 30"
+      );
+      sendJson(res, 200, { alerts: rows }, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tlog/otp/send') {
+      const body = await readJsonBody(req);
+      try {
+        const result = await generateAndSendTlogOtp(pool, {
+          phone_number: body.phone_number,
+          email: body.email,
+        });
+        sendJson(res, 200, result, secHeaders);
+      } catch (e) {
+        sendJson(res, 400, { error: e.message }, secHeaders);
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tlog/otp/verify') {
+      const body = await readJsonBody(req);
+      const result = await verifyTlogOtp(pool, {
+        phone_number: body.phone_number,
+        email: body.email,
+        otp: body.otp,
+      });
+      sendJson(res, result.verified ? 200 : 400, result, secHeaders);
       return;
     }
 
@@ -1376,12 +1443,37 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const riderName = String(body.rider_name || '').trim();
       const phoneNumber = String(body.phone_number || '').trim();
+      const email = String(body.email || '').trim();
       const pickupLocation = String(body.pickup_location || '').trim();
       const dropoffLocation = String(body.dropoff_location || '').trim();
       const rideType = String(body.ride_type || 'tlog-passenger').trim();
 
       if (!riderName || !pickupLocation || !dropoffLocation) {
         sendJson(res, 400, { error: 'rider_name, pickup_location, and dropoff_location are required.' }, secHeaders);
+        return;
+      }
+
+      let otpVerified = Boolean(body.otp_verified);
+      if (!otpVerified && body.otp) {
+        const v = await verifyTlogOtp(pool, { phone_number: phoneNumber, email, otp: body.otp });
+        if (!v.verified) {
+          sendJson(res, 400, { error: v.error || 'Invalid OTP.' }, secHeaders);
+          return;
+        }
+        otpVerified = true;
+      } else if (!otpVerified && (phoneNumber || email)) {
+        const { rows: recentOtp } = await pool.query(
+          `SELECT id FROM tlog_otps
+           WHERE verified = true AND created_at > NOW() - INTERVAL '30 minutes'
+             AND ((phone_number != '' AND phone_number = $1) OR (email != '' AND LOWER(email) = LOWER($2)))
+           ORDER BY id DESC LIMIT 1`,
+          [phoneNumber, email]
+        );
+        otpVerified = recentOtp.length > 0;
+      }
+
+      if (!otpVerified) {
+        sendJson(res, 403, { error: 'OTP verification is required before dispatching Tlog.' }, secHeaders);
         return;
       }
 
@@ -1396,13 +1488,15 @@ const server = http.createServer(async (req, res) => {
 
       const { rows } = await pool.query(
         `INSERT INTO tlog_dispatches
-          (ride_type, rider_name, phone_number, pickup_location, dropoff_location, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, distance_km, eta_minutes, estimated_fare_ngn, driver_name, vehicle_plate, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'dispatched')
+          (ride_type, rider_name, phone_number, email, otp_verified, pickup_location, dropoff_location, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, distance_km, eta_minutes, estimated_fare_ngn, driver_name, vehicle_plate, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'dispatched')
          RETURNING *`,
         [
           quote.ride_type,
           riderName,
           phoneNumber,
+          email,
+          otpVerified,
           pickupLocation,
           dropoffLocation,
           pickupLat,
@@ -1420,6 +1514,39 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'POST' && url.pathname === '/api/tlog/escrow/initialize') {
+      const body = await readJsonBody(req);
+      const dispatchId = Number(body.dispatch_id);
+      if (!Number.isFinite(dispatchId)) {
+        sendJson(res, 400, { error: 'dispatch_id is required.' }, secHeaders);
+        return;
+      }
+      const { rows } = await pool.query('SELECT * FROM tlog_dispatches WHERE id = $1', [dispatchId]);
+      if (!rows.length) {
+        sendJson(res, 404, { error: 'Tlog dispatch not found.' }, secHeaders);
+        return;
+      }
+      const init = await initializePaystackEscrow(pool, {
+        dispatch: rows[0],
+        email: body.email || rows[0].email,
+        phone_number: body.phone_number || rows[0].phone_number,
+        callbackUrl: body.callback_url || '',
+      });
+      sendJson(res, 200, init, secHeaders);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tlog/escrow/verify') {
+      const body = await readJsonBody(req);
+      try {
+        const result = await verifyPaystackEscrowAndSendReceipts(pool, { reference: body.reference });
+        sendJson(res, 200, result, secHeaders);
+      } catch (e) {
+        sendJson(res, 400, { error: e.message }, secHeaders);
+      }
+      return;
+    }
+
     if (req.method === 'POST' && /^\/api\/tlog\/dispatches\/\d+\/status$/.test(url.pathname)) {
       const dispatchId = Number(url.pathname.split('/')[4]);
       const body = await readJsonBody(req);
@@ -1432,7 +1559,35 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { error: 'Tlog dispatch not found.' }, secHeaders);
         return;
       }
-      sendJson(res, 200, { dispatch: rows[0] }, secHeaders);
+      const dispatch = rows[0];
+      let releaseReceipts = null;
+      if (nextStatus === 'completed' && dispatch.payment_status === 'escrow_held' && dispatch.escrow_ref) {
+        await pool.query(
+          "UPDATE tlog_escrow_transactions SET escrow_status = 'escrow_released' WHERE reference = $1",
+          [dispatch.escrow_ref]
+        );
+        await pool.query("UPDATE tlog_dispatches SET payment_status = 'escrow_released' WHERE id = $1", [dispatch.id]);
+        dispatch.payment_status = 'escrow_released';
+        const [em, sm] = await Promise.all([
+          sendEmailAlert({
+            to: dispatch.email,
+            subject: `[Tlog Escrow Released] Ref ${dispatch.escrow_ref}`,
+            body: `Your Tlog delivery (${dispatch.pickup_location} -> ${dispatch.dropoff_location}) is completed.\nPaystack Escrow funds (₦${Number(dispatch.estimated_fare_ngn).toLocaleString()}) have been released to ${dispatch.driver_name}.`,
+            sector: 'Tlog',
+            eventType: 'escrow_released',
+            pool,
+          }),
+          sendSmsAlert({
+            to: dispatch.phone_number,
+            message: `Tlog Delivery Complete: ₦${Number(dispatch.estimated_fare_ngn).toLocaleString()} escrow released (${dispatch.escrow_ref}).`,
+            sector: 'Tlog',
+            eventType: 'escrow_released',
+            pool,
+          }),
+        ]);
+        releaseReceipts = { email: em, sms: sm };
+      }
+      sendJson(res, 200, { dispatch, release_receipts: releaseReceipts }, secHeaders);
       return;
     }
 
