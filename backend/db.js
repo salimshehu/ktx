@@ -259,7 +259,7 @@ export async function initDatabase() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS tlog_dispatches (
       id SERIAL PRIMARY KEY,
-      ride_type TEXT NOT NULL DEFAULT 't-ride-passenger',
+      ride_type TEXT NOT NULL DEFAULT 'tlog-passenger',
       rider_name TEXT NOT NULL,
       phone_number TEXT NOT NULL DEFAULT '',
       pickup_location TEXT NOT NULL,
@@ -284,8 +284,8 @@ export async function initDatabase() {
       `INSERT INTO tlog_dispatches
         (ride_type, rider_name, phone_number, pickup_location, dropoff_location, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, distance_km, eta_minutes, estimated_fare_ngn, driver_name, vehicle_plate, status)
        VALUES
-        ('t-ride-cargo', 'Amina Bello', '+234 803 451 9021', 'Dawakin Tofa Agro Hub', 'Kano Dawanau Grain Market', 11.9812, 8.5201, 12.045, 8.481, 8.27, 20, 5273, 'Musa Abdullahi', 'TRD-402-KN', 'en_route'),
-        ('t-ride-passenger', 'Yusuf Suleiman', '+234 809 220 1184', 'Abuja Wuse II Terminal', 'Garki Area 11 Hub', 9.0765, 7.4799, 9.0358, 7.4951, 4.82, 11, 1760, 'Chinedu Okafor', 'TRD-819-ABJ', 'dispatched')`
+        ('tlog-cargo', 'Amina Bello', '+234 803 451 9021', 'Dawakin Tofa Agro Hub', 'Kano Dawanau Grain Market', 11.9812, 8.5201, 12.045, 8.481, 8.27, 20, 5273, 'Musa Abdullahi', 'TRD-402-KN', 'en_route'),
+        ('tlog-passenger', 'Yusuf Suleiman', '+234 809 220 1184', 'Abuja Wuse II Terminal', 'Garki Area 11 Hub', 9.0765, 7.4799, 9.0358, 7.4951, 4.82, 11, 1760, 'Chinedu Okafor', 'TRD-819-ABJ', 'dispatched')`
     );
   }
 
@@ -404,24 +404,24 @@ export async function initDatabase() {
     },
     {
       slug: 'logistics',
-      eyebrow: 'Tlog · Logistics & T-Ride Mobility',
-      title: 'Tlog: T-Ride Fleet Dispatch, Cargo Routing & Last-Mile Logistics',
+      eyebrow: 'Tlog · Logistics & Mobility',
+      title: 'Tlog: Fleet Dispatch, Cargo Routing & Last-Mile Logistics',
       description:
-        'Adopting the T-Ride mobility engine, Tlog unifies on-demand passenger rides, commercial & bulk cargo vans, express parcel dispatch, and live GPS fleet routing.',
+        'Tlog unifies on-demand passenger rides, commercial & bulk cargo vans, express parcel dispatch, and live GPS fleet routing.',
       bullets: [
-        'T-Ride Passenger, Cargo Freight, and Express Parcel dispatch in one unified fleet',
+        'Tlog Passenger, Cargo Freight, and Express Parcel dispatch in one unified fleet',
         'Real-time Haversine route distance, ETA, and transparent NGN fare calculation',
         'Automated captain matching and live dispatch status tracking across regional hubs',
       ],
       sys_name: 'Tlog',
-      sys_status: 'T-RIDE LIVE',
+      sys_status: 'TLOG LIVE',
       kpis: [
-        { num: '4.2 min', desc: 'Average T-Ride pickup dispatch' },
+        { num: '4.2 min', desc: 'Average Tlog pickup dispatch' },
         { num: '99.4%', desc: 'On-time cargo & parcel delivery' },
         { num: '3 Modes', desc: 'Passenger · Cargo · Express' },
         { num: '24/7', desc: 'Live GPS fleet telemetry' },
       ],
-      stack: ['T-Ride Dispatch', 'GPS Routing', 'Dynamic Fare Engine', 'Last-Mile Hub'],
+      stack: ['Tlog Dispatch', 'GPS Routing', 'Dynamic Fare Engine', 'Last-Mile Hub'],
       lead_role: 'Fleet Captains & Logistics Ops',
     },
     {

@@ -1378,7 +1378,7 @@ const server = http.createServer(async (req, res) => {
       const phoneNumber = String(body.phone_number || '').trim();
       const pickupLocation = String(body.pickup_location || '').trim();
       const dropoffLocation = String(body.dropoff_location || '').trim();
-      const rideType = String(body.ride_type || 't-ride-passenger').trim();
+      const rideType = String(body.ride_type || 'tlog-passenger').trim();
 
       if (!riderName || !pickupLocation || !dropoffLocation) {
         sendJson(res, 400, { error: 'rider_name, pickup_location, and dropoff_location are required.' }, secHeaders);
@@ -1429,7 +1429,7 @@ const server = http.createServer(async (req, res) => {
         [nextStatus, dispatchId]
       );
       if (!rows.length) {
-        sendJson(res, 404, { error: 'T-Ride dispatch not found.' }, secHeaders);
+        sendJson(res, 404, { error: 'Tlog dispatch not found.' }, secHeaders);
         return;
       }
       sendJson(res, 200, { dispatch: rows[0] }, secHeaders);

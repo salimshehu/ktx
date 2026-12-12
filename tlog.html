@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TX — Tlog Logistics &amp; T-Ride</title>
-  <meta name="description" content="Tlog — Logistics, T-Ride passenger & cargo dispatch, live GPS fleet routing, and last-mile delivery." />
+  <title>TX — Tlog Logistics &amp; Mobility</title>
+  <meta name="description" content="Tlog — Logistics, Tlog passenger & cargo dispatch, live GPS fleet routing, and last-mile delivery." />
   <link rel="icon" type="image/svg+xml" href="/assets/ton618.svg" />
   <link rel="alternate icon" type="image/gif" href="/assets/ton618_sketch.gif" />
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -49,46 +49,46 @@
       <section class="hub-card" style="padding: 0; overflow: hidden;">
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: center;">
           <div style="padding: clamp(1.75rem, 3.5vw, 2.75rem);">
-            <span class="eyebrow">Logistics &amp; T-Ride Mobility // Tlog</span>
+            <span class="eyebrow">Logistics &amp; Mobility // Tlog</span>
             <h1 class="section-title" style="font-size: clamp(1.85rem, 3vw, 2.5rem); margin-top: 0.35rem;">
               Move Smart with Tlog
             </h1>
             <p style="color: var(--ink-secondary); font-size: 1rem; line-height: 1.65; margin-top: 0.75rem;">
-              Powered by the <strong>T-Ride</strong> dispatch engine: on-demand passenger mobility, commercial &amp; bulk cargo haulage, express parcel routing, dynamic fare calculation, and live GPS fleet tracking.
+              Powered by the <strong>Tlog</strong> dispatch engine: on-demand passenger mobility, commercial &amp; bulk cargo haulage, express parcel routing, dynamic fare calculation, and live GPS fleet tracking.
             </p>
             <div style="margin-top: 1.35rem; display: flex; flex-wrap: wrap; gap: 0.75rem;">
               <a href="#tlog-tride-console" class="btn btn--primary" style="padding: 0.85rem 1.45rem; font-size: 0.95rem;">
-                Launch T-Ride Dispatch &darr;
+                Launch Tlog Dispatch &darr;
               </a>
               <a href="/register?service=Tlog" class="btn btn--secondary" id="btn-tlog-register" style="padding: 0.85rem 1.45rem; font-size: 0.95rem;">
                 Register for Tlog &rarr;
               </a>
             </div>
           </div>
-          <img src="/assets/tlog.jpg" alt="Tlog smart logistics fleet and T-Ride mobility network" style="width: 100%; height: 100%; min-height: 280px; max-height: 380px; object-fit: cover;" />
+          <img src="/assets/tlog.jpg" alt="Tlog smart logistics and mobility fleet network" style="width: 100%; height: 100%; min-height: 280px; max-height: 380px; object-fit: cover;" />
         </div>
       </section>
 
-      <!-- Live T-Ride System Loaded Inside Tlog -->
+      <!-- Live Tlog System Loaded Inside Tlog -->
       <section id="tlog-tride-console" aria-labelledby="tride-console-heading">
         <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem;">
           <div>
-            <span class="eyebrow">T-Ride System // Live Dispatch Engine</span>
-            <h2 class="section-title" id="tride-console-heading" style="margin-top: 0.25rem;">T-Ride Ride, Cargo &amp; Fleet Dispatch</h2>
+            <span class="eyebrow">Tlog // Live Dispatch Engine</span>
+            <h2 class="section-title" id="tride-console-heading" style="margin-top: 0.25rem;">Tlog Ride, Cargo &amp; Fleet Dispatch</h2>
           </div>
-          <span class="app-badge" id="tride-status-badge" style="font-family: var(--font-mono); font-size: 0.78rem;">T-Ride Engine Online</span>
+          <span class="app-badge" id="tride-status-badge" style="font-family: var(--font-mono); font-size: 0.78rem;">Tlog Engine Online</span>
         </div>
 
         <div class="hub-grid" style="align-items: start;">
           <form class="hub-card" id="tride-booking-form" novalidate>
-            <h3 style="font-size: 1.2rem; margin: 0;">Book T-Ride / Cargo Dispatch</h3>
+            <h3 style="font-size: 1.2rem; margin: 0;">Book Tlog / Cargo Dispatch</h3>
             <div class="form-row">
               <div class="form-field">
-                <label for="tride-mode">T-Ride Service Mode</label>
+                <label for="tride-mode">Tlog Service Mode</label>
                 <select id="tride-mode" name="ride_type">
-                  <option value="t-ride-passenger">T-Ride Passenger (Sedan / EV)</option>
-                  <option value="t-ride-cargo">T-Ride Cargo Freight (Agro &amp; Bulk)</option>
-                  <option value="t-ride-express">T-Ride Express Parcel (Same-Day)</option>
+                  <option value="tlog-passenger">Tlog Passenger (Sedan / EV)</option>
+                  <option value="tlog-cargo">Tlog Cargo Freight (Agro &amp; Bulk)</option>
+                  <option value="tlog-express">Tlog Express Parcel (Same-Day)</option>
                 </select>
               </div>
               <div class="form-field">
@@ -129,25 +129,25 @@
             <input type="hidden" id="tride-dropoff-lng" name="dropoff_lng" value="8.4810" />
 
             <div class="insight-tile" id="tride-quote-box">
-              <div class="insight-tile__label">T-Ride Live Fare &amp; Route Estimate</div>
+              <div class="insight-tile__label">Tlog Live Fare &amp; Route Estimate</div>
               <div class="insight-tile__val" id="tride-quote-val" style="font-size: 1.05rem;">Click "Estimate Fare" to calculate route</div>
               <div class="insight-tile__sub" id="tride-quote-sub">Haversine GPS distance &amp; dynamic ETA</div>
             </div>
 
             <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
               <button type="button" class="btn btn--secondary" id="btn-tride-quote">Estimate Fare &amp; ETA</button>
-              <button type="submit" class="btn btn--primary" id="btn-tride-dispatch">Dispatch T-Ride &rarr;</button>
+              <button type="submit" class="btn btn--primary" id="btn-tride-dispatch">Dispatch Tlog &rarr;</button>
             </div>
             <div class="form-feedback" id="tride-feedback" role="status" aria-live="polite"></div>
           </form>
 
           <div class="hub-card" id="tride-fleet-panel">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-              <h3 style="font-size: 1.2rem; margin: 0;">Live T-Ride Dispatches</h3>
+              <h3 style="font-size: 1.2rem; margin: 0;">Live Tlog Dispatches</h3>
               <button type="button" class="btn-sm" id="btn-tride-refresh">Refresh Fleet</button>
             </div>
             <div id="tride-dispatches-list" style="display: grid; gap: 0.75rem; margin-top: 0.75rem;">
-              <div class="insight-tile" style="font-size: 0.86rem; color: var(--ink-secondary);">Loading live T-Ride fleet dispatches...</div>
+              <div class="insight-tile" style="font-size: 0.86rem; color: var(--ink-secondary);">Loading live Tlog fleet dispatches...</div>
             </div>
           </div>
         </div>
@@ -157,15 +157,15 @@
       <section aria-labelledby="tlog-services-heading">
         <div style="margin-bottom: 1.5rem;">
           <span class="eyebrow">Tlog Industrial &amp; Mobility Capabilities</span>
-          <h2 class="section-title" id="tlog-services-heading" style="margin-top: 0.25rem;">Logistics &amp; T-Ride Services</h2>
+          <h2 class="section-title" id="tlog-services-heading" style="margin-top: 0.25rem;">Logistics &amp; Tlog Services</h2>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
           <article class="hub-card" style="padding: 0; overflow: hidden;">
-            <img src="/assets/tlog.jpg" alt="T-Ride passenger and fleet mobility" style="width: 100%; height: 210px; object-fit: cover;" />
+            <img src="/assets/tlog.jpg" alt="Tlog passenger and fleet mobility" style="width: 100%; height: 210px; object-fit: cover;" />
             <div style="padding: 1.25rem;">
               <span class="eyebrow" style="font-size: 0.68rem;">Service 01</span>
-              <h3 style="font-size: 1.2rem; margin: 0.3rem 0;">T-Ride On-Demand Mobility</h3>
+              <h3 style="font-size: 1.2rem; margin: 0.3rem 0;">Tlog On-Demand Mobility</h3>
               <p style="font-size: 0.88rem; color: var(--ink-secondary); line-height: 1.55;">
                 Instant passenger ride matching with verified captains, transparent NGN pricing, and live route ETA across city hubs.
               </p>
@@ -197,7 +197,7 @@
 
         <div style="margin-top: 2rem; text-align: center;">
           <a href="/register?service=Tlog" class="btn btn--primary" id="btn-tlog-register-bottom" style="padding: 0.9rem 1.75rem; font-size: 1rem;">
-            Register for Tlog &amp; T-Ride Now &rarr;
+            Register for Tlog Now &rarr;
           </a>
         </div>
       </section>

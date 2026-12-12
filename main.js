@@ -392,12 +392,12 @@ function initUserRegistration(sectorApi) {
   });
 }
 
-/* Interactive Previews & Simulators for Tlog (T-Ride), techx, and Biotx */
+/* Interactive Previews & Simulators for Tlog, techx, and Biotx */
 function initSectorPreviews() {
   const tlogRates = {
-    passenger: { base: 700, perKm: 220, speed: 38, label: 'T-Ride Passenger fare' },
-    cargo: { base: 1800, perKm: 420, speed: 30, label: 'T-Ride Cargo freight' },
-    express: { base: 1100, perKm: 300, speed: 45, label: 'T-Ride Express parcel' },
+    passenger: { base: 700, perKm: 220, speed: 38, label: 'Tlog Passenger fare' },
+    cargo: { base: 1800, perKm: 420, speed: 30, label: 'Tlog Cargo freight' },
+    express: { base: 1100, perKm: 300, speed: 45, label: 'Tlog Express parcel' },
   };
   let activeTlogMode = 'passenger';
   const distanceSlider = document.getElementById('tl-distance-slider');
@@ -505,7 +505,7 @@ function initReviews() {
       platform: 'Tlog',
       author: 'Alh. Musa Abdullahi',
       role: 'Agro-Cargo & Fleet Coordinator · Kano',
-      quote: 'Tlog and the T-Ride dispatch engine cut our farm-to-market haulage wait times to under 15 minutes with live fare and GPS tracking.',
+      quote: 'Tlog dispatch engine cut our commercial haulage wait times to under 15 minutes with live fare and GPS tracking.',
     },
     {
       platform: 'techx',
@@ -1713,7 +1713,7 @@ function initTlogTRideConsole() {
       const data = await res.json();
       const rows = data.dispatches || [];
       if (!rows.length) {
-        listEl.innerHTML = '<div class="insight-tile" style="font-size: 0.86rem;">No T-Ride dispatches yet. Book one on the left!</div>';
+        listEl.innerHTML = '<div class="insight-tile" style="font-size: 0.86rem;">No Tlog dispatches yet. Book one on the left!</div>';
         return;
       }
       listEl.innerHTML = rows
@@ -1756,7 +1756,7 @@ function initTlogTRideConsole() {
         });
       });
     } catch {
-      listEl.innerHTML = '<div class="insight-tile" style="font-size: 0.86rem;">T-Ride fleet offline. Reconnect to sync dispatches.</div>';
+      listEl.innerHTML = '<div class="insight-tile" style="font-size: 0.86rem;">Tlog fleet offline. Reconnect to sync dispatches.</div>';
     }
   }
 
@@ -1803,7 +1803,7 @@ function initTlogTRideConsole() {
       }
     } catch {
       if (feedbackEl) {
-        feedbackEl.textContent = 'Unable to reach T-Ride dispatch server.';
+        feedbackEl.textContent = 'Unable to reach Tlog dispatch server.';
         feedbackEl.classList.add('is-visible');
       }
     }
