@@ -225,7 +225,7 @@ export function predictAndInterpretFarmHealth(
     actionable_prescriptions.push(`Moisture balance is favorable (${soilMoisture}%); maintain standard irrigation interval.`);
   }
   if (nutrient_stress_pct >= 40) {
-    actionable_prescriptions.push(`NDRE chlorophyll index (${sat.avg_ndre}) indicates moderate nitrogen demand—apply split NPK or Biotx bio-inoculant.`);
+    actionable_prescriptions.push(`NDRE chlorophyll index (${sat.avg_ndre}) indicates moderate nitrogen demand—apply split NPK or Organic bio-inoculant.`);
   }
   if (pest_disease_pct >= 45) {
     actionable_prescriptions.push(`Elevated humidity (${humidity}%) raises foliar/pest risk (${pest_disease_pct}%)—inspect field rows via Observation Navigator.`);
@@ -304,7 +304,7 @@ export function generateAIRecommendations(prediction, context = {}) {
         'Hand-dig shallow 15–20 cm surface drainage furrows/cut-off trenches with a hoe toward the lowest field edge (zero machinery cost).',
         'Pull soil into raised ridges around standing-water pockets so roots sit above the water line.',
         'Halt all irrigation and hold granular fertilizer until water drains (prevents costly nutrient leaching).',
-        'Once drained, apply a low-cost foliar urea/Biotx spray rather than soil-applied granules while roots recover.',
+        'Once drained, apply a low-cost foliar urea/Organic spray rather than soil-applied granules while roots recover.',
       ],
       global_best_practices: [
         'Establish graded open-ditch / subsurface drainage channels (0.5–1% slope) to evacuate gravitational water within 24–48 hours.',
@@ -329,7 +329,7 @@ export function generateAIRecommendations(prediction, context = {}) {
         `Apply Regulated Deficit Irrigation (RDI): prioritize ${mm} mm targeted moisture during critical flowering/grain-fill stages.`,
         'Use alternate-furrow irrigation or low-pressure drip lines to double water-use efficiency compared to flood irrigation.',
         'Verify moisture at 10 cm root depth before each cycle and schedule around forecasted rainfall.',
-        'Apply potassium/seaweed or Biotx osmoprotectant foliar spray to improve stomatal water retention.',
+        'Apply potassium/seaweed or Organic osmoprotectant foliar spray to improve stomatal water retention.',
       ],
     };
   } else {
@@ -394,13 +394,13 @@ export function generateAIRecommendations(prediction, context = {}) {
     });
   }
 
-  // 2. Nutrient & Biotx bio-inoculant recommendation from NDRE + nutrient risk
+  // 2. Nutrient & Organic bio-inoculant recommendation from NDRE + nutrient risk
   if (risks.nutrient_stress_pct >= 40 || spectral.ndre < 0.45) {
     recommended_actions.push({
-      category: 'Soil Fertility & Biotx',
+      category: 'Soil Fertility & Bio-Inoculants',
       priority: risks.nutrient_stress_pct >= 60 ? 'high' : 'medium',
-      title: 'Split Nitrogen & Biotx Bio-Inoculant Boost',
-      action: `Apply split-dose nitrogen top-dressing or Biotx rhizosphere bio-inoculant to restore chlorophyll density in ${currentCrop}.`,
+      title: 'Split Nitrogen & Organic Bio-Inoculant Boost',
+      action: `Apply split-dose nitrogen top-dressing or organic rhizosphere bio-inoculant to restore chlorophyll density in ${currentCrop}.`,
       rationale: `Chlorophyll index NDRE (${spectral.ndre}) and ${risks.nutrient_stress_pct}% nutrient stress probability indicate nitrogen limitation.`,
       timing_window: rainProb >= 40 ? 'Apply just ahead of light rain (next 3 days)' : 'Next 3–5 days with light watering',
     });
@@ -532,10 +532,10 @@ export function generateAIRecommendations(prediction, context = {}) {
       urgency: 'hold',
       decision_summary: `DRAIN FIRST, HOLD GRANULAR FERTILIZER — Waterlogging (${soilMoisture}% moisture) will leach soil-applied NPK`,
       easiest_method:
-        'Economic & Best Practice: Cut shallow drainage furrows first. Do NOT broadcast granular NPK into standing water; once drained, spray low-cost foliar urea/Biotx bio-booster for rapid root-free uptake.',
+        'Economic & Best Practice: Cut shallow drainage furrows first. Do NOT broadcast granular NPK into standing water; once drained, spray low-cost foliar urea/organic bio-booster for rapid root-free uptake.',
       recommended_inputs: [
         'Hold granular NPK/Urea until standing water clears (prevents leaching loss)',
-        'Post-drainage: Biotx Foliar Bio-Booster (1.5 L/ha) or 1% foliar urea micro-spray',
+        'Post-drainage: Organic Foliar Bio-Booster (1.5 L/ha) or 1% foliar urea micro-spray',
       ],
     };
   } else if (apply_fertilizer && fertBlockedByDrought) {
@@ -547,7 +547,7 @@ export function generateAIRecommendations(prediction, context = {}) {
         'Irrigate lightly (12–15 mm) first so roots can absorb nutrients, then side-dress fertilizer 5 cm from the plant base and cover with soil.',
       recommended_inputs: [
         'NPK 15-15-15 (35–50 kg/ha split band)',
-        'Biotx Rhizosphere Bio-Inoculant (2 L/ha root drench)',
+        'Organic Rhizosphere Bio-Inoculant (2 L/ha root drench)',
         'Organic compost / poultry manure mulch to retain moisture',
       ],
     };
@@ -562,9 +562,9 @@ export function generateAIRecommendations(prediction, context = {}) {
           : 'Dissolve or band-place 5 cm beside root zone during cool morning hours and water lightly so nutrients reach roots.',
       recommended_inputs: [
         currentCrop === 'Soybean' || currentCrop === 'Cowpea'
-          ? 'SSP (Single Super Phosphate, 30 kg/ha) + Biotx Legume Inoculant'
+          ? 'SSP (Single Super Phosphate, 30 kg/ha) + Organic Legume Inoculant'
           : 'NPK 15-15-15 or Urea 46% N (25–50 kg/ha split top-dress)',
-        'Biotx Foliar Bio-Booster (1.5 L/ha knapsack spray for fast green-up)',
+        'Organic Foliar Bio-Booster (1.5 L/ha knapsack spray for fast green-up)',
         'Well-cured compost / ash blend for potassium & pH buffering',
       ],
     };
@@ -577,7 +577,7 @@ export function generateAIRecommendations(prediction, context = {}) {
         'Skip synthetic top-dressing this week to save input cost; re-check NDRE after 14 days or at next growth stage.',
       recommended_inputs: [
         'No synthetic NPK needed right now',
-        'Optional: Biotx foliar micronutrient maintenance spray only if yellowing appears',
+        'Optional: Organic foliar micronutrient maintenance spray only if yellowing appears',
       ],
     };
   }
@@ -589,7 +589,7 @@ export function generateAIRecommendations(prediction, context = {}) {
     const text = `${obs.title || ''} ${obs.observation_type || ''} ${obs.notes || ''}`.toLowerCase();
     let issue_type = 'general';
     let easiest_effective_method = 'Walk to the marked GPS pin, inspect 10 surrounding plants, and log follow-up status.';
-    let input_recommendations = ['Hand-roguing / spot-check', 'Biotx general plant tonic'];
+    let input_recommendations = ['Hand-roguing / spot-check', 'Organic general plant tonic'];
 
     if (/waterlog|flood|standing water|drainage|swamp|soggy|saturated/i.test(text)) {
       issue_type = 'waterlogging';
@@ -597,7 +597,7 @@ export function generateAIRecommendations(prediction, context = {}) {
         'Economic: Dig a 15–20 cm shallow drainage trench with a hoe to the lowest edge & build raised soil ridges around plants. Best Practice: Grade 0.5–1% slope, avoid walking/machinery on saturated soil, and scout for root-rot.';
       input_recommendations = [
         'Hand hoe / spade for 15–20 cm surface drainage furrow (lowest cost)',
-        'Post-drainage Trichoderma / Biotx root-rot bio-protectant',
+        'Post-drainage Trichoderma / Organic root-rot bio-protectant',
         'Foliar bio-booster once standing water clears (no granular NPK while flooded)',
       ];
     } else if (/pest|borer|aphid|worm|insect|leaf|blight|fung/i.test(text)) {
@@ -606,7 +606,7 @@ export function generateAIRecommendations(prediction, context = {}) {
         'Spot-spray affected rows early morning using a knapsack sprayer, aiming under leaves and inside leaf whorls; remove heavily infested stems.';
       input_recommendations = [
         'Neem oil extract (Azadirachtin 30 ml per 15 L knapsack)',
-        'Biotx Bio-Control microbial spray',
+        'Biological Bio-Control microbial spray',
         'Wood-ash whorl dusting (easiest low-cost stem borer barrier)',
       ];
     } else if (/moisture|drought|dry|water|wilt|irrigat/i.test(text)) {
@@ -616,7 +616,7 @@ export function generateAIRecommendations(prediction, context = {}) {
       input_recommendations = [
         'Dry straw / maize-stover mulch (5 cm layer — cuts evaporation 40–60%)',
         '12–15 mm targeted dusk irrigation (drip, bottle-drip, or watering can)',
-        'Biotx potassium/osmoprotectant foliar spray',
+        'Organic potassium/osmoprotectant foliar spray',
       ];
     } else if (/nitrogen|nutrient|yellow|chlorosis|fertiliz/i.test(text)) {
       issue_type = 'fertilizer';
@@ -659,7 +659,7 @@ export function generateAIRecommendations(prediction, context = {}) {
           'Economic: Cut 15–20 cm surface drainage furrows toward field edge & ridge soil around roots. Best Practice: Grade 0.5–1% drainage slope and pause granular fertilizer until drained.',
         input_recommendations: [
           'Shallow hand-dug drainage channel (zero machinery cost)',
-          'Post-drainage Biotx foliar recovery + Trichoderma root-rot guard',
+          'Post-drainage Organic foliar recovery + Trichoderma root-rot guard',
         ],
       });
     }
@@ -709,7 +709,7 @@ export function generateAIRecommendations(prediction, context = {}) {
           'Inspect 10 consecutive plants along the row for leaf holes or discoloration; spot-spray neem + soap solution early morning.',
         input_recommendations: [
           'Neem oil (30 ml) + mild soap (5 ml) per 15 L sprayer',
-          'Biotx Bio-Control foliar treatment',
+          'Biological Bio-Control foliar treatment',
         ],
       });
     }

@@ -166,7 +166,7 @@ test('generateAIRecommendations produces prioritized actions and next-cycle crop
   assert.ok(rec.recommended_actions.length >= 3);
   assert.equal(rec.recommended_actions[0].priority, 'high');
   assert.ok(rec.recommended_actions.some((a) => a.category === 'Water Stress Correction' || a.category === 'Irrigation'));
-  assert.ok(rec.recommended_actions.some((a) => a.category === 'Soil Fertility & Biotx'));
+  assert.ok(rec.recommended_actions.some((a) => a.category === 'Soil Fertility & Bio-Inoculants'));
   assert.ok(rec.recommended_actions.some((a) => a.category === 'Crop Rotation'));
   assert.equal(rec.next_cycle_crop_recommendations.length, 3);
   assert.ok(

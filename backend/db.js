@@ -407,7 +407,7 @@ export async function initDatabase() {
       eyebrow: 'Tlog · Logistics & T-Ride Mobility',
       title: 'Tlog: T-Ride Fleet Dispatch, Cargo Routing & Last-Mile Logistics',
       description:
-        'Adopting the T-Ride mobility engine, Tlog unifies on-demand passenger rides, farm-to-market cargo vans, express parcel dispatch, and live GPS fleet routing.',
+        'Adopting the T-Ride mobility engine, Tlog unifies on-demand passenger rides, commercial & bulk cargo vans, express parcel dispatch, and live GPS fleet routing.',
       bullets: [
         'T-Ride Passenger, Cargo Freight, and Express Parcel dispatch in one unified fleet',
         'Real-time Haversine route distance, ETA, and transparent NGN fare calculation',
@@ -449,20 +449,20 @@ export async function initDatabase() {
     {
       slug: 'biotech',
       eyebrow: 'Biotx · Biotech Technology',
-      title: 'Biotx: Wet-Lab Bio-Foundries & Soil Remediation',
+      title: 'Biotx: Wet-Lab Bio-Foundries & Microbial Fermentation',
       description:
-        'Biotx develops resilient bio-fertilizers, drought-tolerant crop traits, and acidophilic bio-leaching consortia for cleaner mineral recovery.',
+        'Biotx advances high-throughput microbial strain engineering, enzyme optimization, and closed-loop clean-room bioreactor fermentation.',
       bullets: [
         'Droplet microfluidics screening 45,000+ natural microbial variants weekly',
-        'Rhizosphere bio-inoculants tailored to regional soil chemistry',
-        'Bio-leaching cultures for low-impact mine tailings remediation',
+        'Clean-room bioreactor telemetry tracking pH, DO, and optical density',
+        'ISO-verified biological formulations and cellular assay pipelines',
       ],
       sys_name: 'Biotx',
       sys_status: 'CULTURE OPTIMAL',
       kpis: [
         { num: '45,000', desc: 'Automated assays / week' },
         { num: '4.2x', desc: 'Faster strain optimization' },
-        { num: '88%', desc: 'Tailings heavy-metal detox' },
+        { num: '99.4%', desc: 'Bioreactor batch purity' },
         { num: '-41%', desc: 'Synthetic urea dependency' },
       ],
       stack: ['Microfluidic Screening', 'Genomic Modeling', 'Bioreactor Telemetry', 'Wet-Lab Validation'],
