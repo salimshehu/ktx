@@ -1854,7 +1854,7 @@ h1, h2, h3, h4 {
 }
 
 /* ==========================================================================
-   Header Moving Ticker ("at tx, we ride with time")
+   Header Moving Ticker ("At TX, we ride with time")
    ========================================================================== */
 .header-ticker {
   width: 100%;
@@ -1862,19 +1862,20 @@ h1, h2, h3, h4 {
   background-color: var(--accent-pine);
   color: #ffffff;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.14em;
-  text-transform: lowercase;
-  padding-block: 0.32rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  padding-block: 0.36rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .header-ticker__track {
   display: flex;
   gap: 3.5rem;
+  padding-right: 3.5rem;
   width: max-content;
   white-space: nowrap;
-  animation: headerTickerScroll 24s linear infinite;
+  will-change: transform;
+  animation: headerTickerScroll 18s linear infinite;
 }
 
 .header-ticker__track span {
@@ -1884,12 +1885,6 @@ h1, h2, h3, h4 {
 @keyframes headerTickerScroll {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .header-ticker__track {
-    animation: none;
-  }
 }
 
 
