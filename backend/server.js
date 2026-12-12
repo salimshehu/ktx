@@ -66,6 +66,7 @@ const ADMIN_DOMAIN = (process.env.ADMIN_DOMAIN || 'admin.localhost').toLowerCase
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'admin';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'tx_admin_pass';
 const SESSION_SECRET = process.env.SESSION_SECRET || 'tx-dev-session-secret-change-me';
+const PUBLIC_HOMEPAGE_ONLY = process.env.PUBLIC_HOMEPAGE_ONLY === 'true';
 
 if (NODE_ENV === 'production') {
   if (SESSION_SECRET === 'tx-dev-session-secret-change-me' || ADMIN_PASSWORD === 'tx_admin_pass') {
