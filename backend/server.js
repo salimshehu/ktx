@@ -1016,9 +1016,53 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (!isAdminUser) {
-        if (/^\/(farms|tlog|vmines|biotx|techx|register)(\.html)?$/.test(url.pathname)) {
-          res.writeHead(302, { Location: '/', ...secHeaders });
-          res.end();
+        const match = url.pathname.match(/^\/(farms|tlog|vmines|biotx|techx|register)(\.html)?$/);
+        if (match) {
+          const sectorNames = {
+            farms: 'farmS',
+            tlog: 'Tlog',
+            vmines: 'Tlog',
+            biotx: 'Biotx',
+            techx: 'techx',
+            register: 'TX Registration',
+          };
+          const label = sectorNames[match[1]] || 'TX Sector';
+          const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TX — ${label} Coming Soon</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/ton618.svg" />
+  <link rel="stylesheet" href="/index.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-mark" aria-label="TX Home">
+        <span>TX</span>
+      </a>
+      <a href="/" class="btn btn--secondary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">&larr; Back to Home</a>
+    </div>
+  </header>
+  <main style="padding-block: clamp(4rem, 10vw, 7rem);">
+    <div class="container">
+      <div class="hub-card" style="max-width: 640px; margin-inline: auto; text-align: center; padding: clamp(2rem, 4vw, 3.25rem);">
+        <span class="eyebrow">TX // ${label}</span>
+        <h1 class="section-title" style="margin-top: 0.5rem;">Coming Soon</h1>
+        <p style="color: var(--ink-secondary); font-size: 1rem; line-height: 1.65; margin-top: 0.75rem;">
+          <strong>${label}</strong> is currently in private operations and will be opening to the public soon.
+        </p>
+        <div style="margin-top: 1.5rem;">
+          <a href="/" class="btn btn--primary">&larr; Back to Home</a>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>`;
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...secHeaders });
+          res.end(html);
           return;
         }
         if (url.pathname.startsWith('/api/') && url.pathname !== '/api/health' && url.pathname !== '/api/mobile/links') {
