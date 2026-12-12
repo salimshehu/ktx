@@ -1003,6 +1003,31 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (PUBLIC_HOMEPAGE_ONLY) {
+      const pubCookies = parseCookies(req.headers.cookie || '');
+      const pubAdminSession = verifySessionToken(pubCookies.tx_admin_session);
+      let isAdminUser = false;
+      if (pubAdminSession) {
+        const { rows: admCheck } = await pool.query(
+          'SELECT id FROM admin_accounts WHERE username = $1 AND is_active = true',
+          [pubAdminSession.user]
+        );
+        isAdminUser = admCheck.length > 0;
+      }
+
+      if (!isAdminUser) {
+        if (/^\/(farms|tlog|vmines|biotx|techx|register)(\.html)?$/.test(url.pathname)) {
+          res.writeHead(302, { Location: '/', ...secHeaders });
+          res.end();
+          return;
+        }
+        if (url.pathname.startsWith('/api/') && url.pathname !== '/api/health' && url.pathname !== '/api/mobile/links') {
+          sendJson(res, 403, { error: 'Admin access required. Public access is restricted to the homepage.' }, secHeaders);
+          return;
+        }
+      }
+    }
+
     // Public static files
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       await sendStaticFile(res, 'index.html', 200, secHeaders);
