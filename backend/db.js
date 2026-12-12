@@ -6,9 +6,10 @@ const { Pool } = pg;
 export const DATABASE_URL =
   process.env.DATABASE_URL || 'postgresql://tx_user:tx_pass@localhost:5432/tx_limited';
 
+const isLocalDbHost = /@(localhost|127\.0\.0\.1|db)(:|\/)/.test(DATABASE_URL);
 const USE_DB_SSL =
   process.env.DATABASE_SSL === 'true' ||
-  (process.env.NODE_ENV === 'production' && process.env.DATABASE_SSL !== 'false');
+  (process.env.NODE_ENV === 'production' && process.env.DATABASE_SSL !== 'false' && !isLocalDbHost);
 
 export const pool = new Pool({
   connectionString: DATABASE_URL,
